@@ -1,0 +1,14 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+
+  cloud:
+    config:
+      server:
+        git:
+          uri: https://github.com/milankothiya008/CampusConnect_config.git
+          default-label: main
+          clone-on-start: true

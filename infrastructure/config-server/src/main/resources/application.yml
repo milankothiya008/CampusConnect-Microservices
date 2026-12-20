@@ -12,3 +12,5 @@ spring:
           uri: https://github.com/milankothiya008/CampusConnect_config.git
           default-label: main
           clone-on-start: true
+encrypt:
+  key: "V7mQ9xR2kL8pZ5wN4cF1tH6yB3dJ0sA9uE2gK5rX8nP4vT1qM6zC3bW7hY0fD9"

@@ -1,52 +1,48 @@
+
 package com.example.userservice.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
+import lombok.Builder;
+
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.LocalDateTime;
 
 @Getter
 @Setter
-@NoArgsConstructor
-@AllArgsConstructor
 @SuperBuilder
-@Entity
-@Table(
-        name = "refresh_tokens",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_refresh_tokens_token_hash",
-                        columnNames = "token_hash"
-                )
-        },
-        indexes = {
-                @Index(
-                        name = "idx_refresh_tokens_user_id",
-                        columnList = "user_id"
-                )
-        }
-)
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Document(collection = "refresh_tokens")
 public class RefreshToken extends BaseEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
-    private Long id;
+    private String id;
 
-    @Column(name = "token_hash", nullable = false, length = 500)
+    @Indexed(unique = true)
+    @Field("token_hash")
     private String tokenHash;
 
-    @Column(name = "expires_at", nullable = false)
+    @Field("expires_at")
     private LocalDateTime expiresAt;
 
-    @Column(name = "revoked_at")
+    @Field(value = "revoked_at", write = Field.Write.NON_NULL)
     private LocalDateTime revokedAt;
 
-    @Column(name = "replaced_by_token_hash", length = 500)
+    @Field(value = "replaced_by_token_hash", write = Field.Write.NON_NULL)
     private String replacedByTokenHash;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @Indexed
+    @Field("user_id")
+    private String userId;
+
+    @Builder.Default
+    @Field("revoked")
+    private boolean revoked = false;
 }

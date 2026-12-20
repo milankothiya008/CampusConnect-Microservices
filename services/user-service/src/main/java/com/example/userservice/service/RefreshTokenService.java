@@ -1,4 +1,3 @@
-
 package com.example.userservice.service;
 
 import com.example.userservice.dto.response.RotatedRefreshToken;
@@ -6,7 +5,17 @@ import com.example.userservice.entity.RefreshToken;
 import com.example.userservice.entity.User;
 import com.example.userservice.exception.InvalidRefreshTokenException;
 import com.example.userservice.repository.RefreshTokenRepository;
+import com.example.userservice.repository.UserRepository;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,21 +27,18 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 
 @Service
+@RequiredArgsConstructor
+@Slf4j
 public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
-    private final long refreshTokenExpiration;
+    private final UserRepository userRepository;
+    private final MongoTemplate mongoTemplate;
+
+    @Value("${jwt.refresh-token-expiration}")
+    private long refreshTokenExpiration;
 
     private final SecureRandom secureRandom = new SecureRandom();
-
-    public RefreshTokenService(
-            RefreshTokenRepository refreshTokenRepository,
-            @Value("${jwt.refresh-token-expiration}")
-            long refreshTokenExpiration
-    ) {
-        this.refreshTokenRepository = refreshTokenRepository;
-        this.refreshTokenExpiration = refreshTokenExpiration;
-    }
 
     @Transactional
     public String createRefreshToken(User user) {
@@ -40,12 +46,10 @@ public class RefreshTokenService {
         String rawToken = generateSecureToken();
 
         RefreshToken refreshToken = RefreshToken.builder()
-                .user(user)
+                .userId(user.getId())
                 .tokenHash(hashToken(rawToken))
-                .expiresAt(
-                        LocalDateTime.now()
-                                .plusNanos(refreshTokenExpiration * 1_000_000L)
-                )
+                .expiresAt(getExpirationTime())
+                .revoked(false)
                 .revokedAt(null)
                 .replacedByTokenHash(null)
                 .build();
@@ -59,52 +63,86 @@ public class RefreshTokenService {
     public RotatedRefreshToken rotateRefreshToken(String rawToken) {
 
         String tokenHash = hashToken(rawToken);
+        LocalDateTime now = LocalDateTime.now();
 
         RefreshToken existingToken =
-                refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
+                refreshTokenRepository.findByTokenHash(tokenHash)
                         .orElseThrow(() ->
                                 new InvalidRefreshTokenException(
                                         "Invalid refresh token"
                                 )
                         );
 
-        if (existingToken.getRevokedAt() != null) {
+        if (existingToken.isRevoked()
+                || existingToken.getRevokedAt() != null) {
+
             throw new InvalidRefreshTokenException(
                     "Refresh token has already been revoked"
             );
         }
 
-        if (existingToken.getExpiresAt()
-                .isBefore(LocalDateTime.now())) {
+        if (!existingToken.getExpiresAt().isAfter(now)) {
 
             throw new InvalidRefreshTokenException(
                     "Refresh token has expired"
             );
         }
 
-        User user = existingToken.getUser();
-        if (!user.isActive() || user.isDeleted()) {
+        User user = userRepository
+                .findByIdAndDeletedFalse(existingToken.getUserId())
+                .orElseThrow(() ->
+                        new InvalidRefreshTokenException(
+                                "User account not found"
+                        )
+                );
+
+        if (!user.isActive()) {
             throw new InvalidRefreshTokenException(
                     "User account is disabled"
             );
         }
+
         String newRawToken = generateSecureToken();
         String newTokenHash = hashToken(newRawToken);
-        // Revoke the old refresh token.
-        existingToken.setRevokedAt(LocalDateTime.now());
-        existingToken.setReplacedByTokenHash(newTokenHash);
-        // Create replacement refresh token.
+
+        /*
+         * Atomic conditional update:
+         * Only one concurrent request can revoke this token successfully.
+         */
+        Query query = new Query(
+                Criteria.where("token_hash").is(tokenHash)
+                        .and("revoked").is(false)
+                        .and("revoked_at").is(null)
+                        .and("expires_at").gt(now)
+        );
+
+        Update update = new Update()
+                .set("revoked", true)
+                .set("revoked_at", now)
+                .set("replaced_by_token_hash", newTokenHash);
+
+        RefreshToken revokedToken = mongoTemplate.findAndModify(
+                query,
+                update,
+                FindAndModifyOptions.options().returnNew(true),
+                RefreshToken.class
+        );
+
+        if (revokedToken == null) {
+            throw new InvalidRefreshTokenException(
+                    "Refresh token is invalid, expired or already used"
+            );
+        }
+
         RefreshToken replacement = RefreshToken.builder()
-                .user(user)
+                .userId(user.getId())
                 .tokenHash(newTokenHash)
-                .expiresAt(
-                        LocalDateTime.now()
-                                .plusNanos(refreshTokenExpiration * 1_000_000L)
-                )
+                .expiresAt(getExpirationTime())
+                .revoked(false)
                 .revokedAt(null)
                 .replacedByTokenHash(null)
                 .build();
-        refreshTokenRepository.save(existingToken);
+
         refreshTokenRepository.save(replacement);
 
         return new RotatedRefreshToken(
@@ -112,30 +150,46 @@ public class RefreshTokenService {
                 newRawToken
         );
     }
+
     @Transactional
     public void revokeRefreshToken(String rawToken) {
+
         String tokenHash = hashToken(rawToken);
-        refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
-                .ifPresent(token -> {
+        LocalDateTime now = LocalDateTime.now();
 
-                    if (token.getRevokedAt() == null) {
+        Query query = new Query(
+                Criteria.where("token_hash").is(tokenHash)
+                        .and("revoked").is(false)
+                        .and("revoked_at").is(null)
+        );
 
-                        token.setRevokedAt(LocalDateTime.now());
+        Update update = new Update()
+                .set("revoked", true)
+                .set("revoked_at", now);
 
-                        refreshTokenRepository.save(token);
-                    }
-                });
+        mongoTemplate.updateFirst(
+                query,
+                update,
+                RefreshToken.class
+        );
     }
+
+    private LocalDateTime getExpirationTime() {
+        return LocalDateTime.now().plusNanos(
+                refreshTokenExpiration * 1_000_000L
+        );
+    }
+
     private String generateSecureToken() {
 
         byte[] randomBytes = new byte[32];
-
         secureRandom.nextBytes(randomBytes);
 
         return Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(randomBytes);
     }
+
     private String hashToken(String rawToken) {
 
         try {

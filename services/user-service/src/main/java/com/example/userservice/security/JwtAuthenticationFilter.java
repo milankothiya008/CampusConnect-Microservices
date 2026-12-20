@@ -1,4 +1,3 @@
-
 package com.example.userservice.security;
 
 import io.jsonwebtoken.Claims;
@@ -7,22 +6,24 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
 
+@Component
+@RequiredArgsConstructor
+@Slf4j
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
-
-    public JwtAuthenticationFilter(JwtService jwtService) {
-        this.jwtService = jwtService;
-    }
 
     @Override
     protected void doFilterInternal(
@@ -33,8 +34,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String authHeader = request.getHeader("Authorization");
 
-        // No JWT present: continue.
-        // Spring Security will reject the request if authentication is required.
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
@@ -48,22 +47,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         try {
-            // Verify signature and expiration.
-            // Parsing signed claims validates the token.
             Claims claims = jwtService.extractAllClaims(token);
 
             String userId = claims.getSubject();
             String role = claims.get("role", String.class);
 
-            // Validate required claims.
-            if (userId == null || role == null || role.isBlank()) {
+            if (userId == null || userId.isBlank()
+                    || role == null || role.isBlank()) {
+
+                SecurityContextHolder.clearContext();
                 filterChain.doFilter(request, response);
                 return;
             }
 
-            // Avoid replacing existing authentication.
-            if (SecurityContextHolder.getContext()
-                    .getAuthentication() == null) {
+            if (SecurityContextHolder.getContext().getAuthentication() == null) {
 
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(
@@ -87,7 +84,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         } catch (JwtException | IllegalArgumentException ex) {
 
-            // Invalid, expired, malformed, or incorrectly signed JWT.
+            log.debug("JWT validation failed: {}", ex.getMessage());
+
             SecurityContextHolder.clearContext();
         }
 

@@ -1,4 +1,3 @@
-
 package com.example.userservice.security;
 
 import lombok.RequiredArgsConstructor;
@@ -21,6 +20,10 @@ public class SecurityConfig {
 
     private final JwtService jwtService;
 
+    @Bean
+    public JwtAuthenticationFilter jwtAuthenticationFilter() {
+        return new JwtAuthenticationFilter(jwtService);
+    }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -31,17 +34,15 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManager(
             AuthenticationConfiguration configuration
     ) throws Exception {
+
         return configuration.getAuthenticationManager();
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http
+            HttpSecurity http,
+            JwtAuthenticationFilter jwtAuthenticationFilter
     ) throws Exception {
-
-        JwtAuthenticationFilter jwtFilter =
-                new JwtAuthenticationFilter(
-                        jwtService);
 
         http
                 .csrf(csrf -> csrf.disable())
@@ -56,14 +57,16 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",
-                                "/api/v1/auth/refresh"
+                                "/api/v1/auth/refresh",
+                                "/actuator/health",
+                                "/actuator/health/**"
                         ).permitAll()
 
                         .anyRequest().authenticated()
                 )
 
                 .addFilterBefore(
-                        jwtFilter,
+                        jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
                 );
 

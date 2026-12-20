@@ -10,12 +10,13 @@ import com.example.userservice.dto.response.RotatedRefreshToken;
 import com.example.userservice.dto.response.UserResponse;
 import com.example.userservice.entity.User;
 import com.example.userservice.enums.GlobalRole;
-import lombok.extern.slf4j.Slf4j;
 import com.example.userservice.exception.EmailAlreadyExistsException;
 import com.example.userservice.mapper.UserMapper;
 import com.example.userservice.repository.UserRepository;
 import com.example.userservice.security.JwtService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -28,75 +29,131 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class AuthService {
 
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final AuthenticationManager authenticationManager;
-    private final JwtService jwtService;
-    private final RefreshTokenService refreshTokenService;
-    private final UserMapper userMapper;
-    private final JwtProperties jwtProperties;
+private final UserRepository userRepository;
+private final PasswordEncoder passwordEncoder;
+private final AuthenticationManager authenticationManager;
+private final JwtService jwtService;
+private final RefreshTokenService refreshTokenService;
+private final UserMapper userMapper;
+private final JwtProperties jwtProperties;
 
-    @Transactional
-    public UserResponse register(RegisterRequest request) {
-        String email = request.email().trim().toLowerCase();
-        if (userRepository.existsByEmailAndDeletedFalse(email)) {
-            throw new EmailAlreadyExistsException("Email is already registered");
-        }
-        User user = userMapper.toEntity(request);
+@Transactional
+public UserResponse register(RegisterRequest request) {
 
-        user.setName(request.name().trim());
-        user.setEmail(email);
+    String email = normalizeEmail(request.email());
 
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
+    if (userRepository.existsByEmailAndDeletedFalse(email)) {
+        throw new EmailAlreadyExistsException(
+                "Email is already registered"
+        );
+    }
 
-        user.setGlobalRole(GlobalRole.USER);
-        user.setEmailVerified(false);
-        user.setActive(true);
-        user.setDeleted(false);
+    User user = userMapper.toEntity(request);
 
+    user.setName(request.name().trim());
+    user.setEmail(email);
+    user.setPasswordHash(passwordEncoder.encode(request.password()));
+
+    user.setGlobalRole(GlobalRole.USER);
+    user.setEmailVerified(false);
+    user.setActive(true);
+    user.setDeleted(false);
+
+    try {
         User savedUser = userRepository.save(user);
 
-        return userMapper.toResponse(savedUser);
+        log.info("User saved successfully. MongoDB ID: {}", savedUser.getId());
+
+        UserResponse response = userMapper.toResponse(savedUser);
+
+        log.info("UserMapper converted saved user successfully");
+
+        return response;
+
+    } catch (DuplicateKeyException ex) {
+        log.warn("User registration failed due to duplicate unique field");
+
+        throw new EmailAlreadyExistsException(
+                "Email is already registered"
+        );
     }
+}
 
-    @Transactional
-    public AuthResponse login(LoginRequest request) {
+public AuthResponse login(LoginRequest request) {
 
-        String email = request.email().trim().toLowerCase();
+    String email = normalizeEmail(request.email());
 
+    Authentication authentication =
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            email,
+                            request.password()
+                    )
+            );
 
-        Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, request.password()));
+    User user = userRepository.findByEmailAndDeletedFalse(email)
+            .orElseThrow(() ->
+                    new IllegalArgumentException(
+                            "Invalid email or password"
+                    )
+            );
 
+    String accessToken = jwtService.generateAccessToken(user);
 
-        User user = userRepository.findByEmailAndDeletedFalse(email).orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
+    String refreshToken =
+            refreshTokenService.createRefreshToken(user);
 
+    return buildAuthResponse(
+            accessToken,
+            refreshToken,
+            user
+    );
+}
 
-        String accessToken = jwtService.generateAccessToken(user);
+public AuthResponse refresh(RefreshTokenRequest request) {
 
+    RotatedRefreshToken rotatedToken =
+            refreshTokenService.rotateRefreshToken(
+                    request.refreshToken()
+            );
 
-        String refreshToken = refreshTokenService.createRefreshToken(user);
+    User user = rotatedToken.user();
 
+    String accessToken = jwtService.generateAccessToken(user);
 
-        return new AuthResponse(accessToken, refreshToken, "Bearer", getAccessTokenExpiration(), userMapper.toResponse(user));
-    }
+    return buildAuthResponse(
+            accessToken,
+            rotatedToken.rawRefreshToken(),
+            user
+    );
+}
 
-    public AuthResponse refresh(RefreshTokenRequest request) {
+public void logout(LogoutRequest request) {
 
-        RotatedRefreshToken rotatedToken = refreshTokenService.rotateRefreshToken(request.refreshToken());
+    refreshTokenService.revokeRefreshToken(
+            request.refreshToken()
+    );
+}
 
-        User user = rotatedToken.user();
+private AuthResponse buildAuthResponse(
+        String accessToken,
+        String refreshToken,
+        User user
+) {
+    return new AuthResponse(
+            accessToken,
+            refreshToken,
+            "Bearer",
+            getAccessTokenExpiration(),
+            userMapper.toResponse(user)
+    );
+}
 
-        String accessToken = jwtService.generateAccessToken(user);
+private String normalizeEmail(String email) {
+    return email.trim().toLowerCase();
+}
 
-        return new AuthResponse(accessToken, rotatedToken.rawRefreshToken(), "Bearer", getAccessTokenExpiration(), userMapper.toResponse(user));
-    }
-
-    public void logout(LogoutRequest request) {
-
-        refreshTokenService.revokeRefreshToken(request.refreshToken());
-    }
-
-    public long getAccessTokenExpiration() {
-        return jwtProperties.accessTokenExpiration();
-    }
+public long getAccessTokenExpiration() {
+    return jwtProperties.accessTokenExpiration();
+}
 }

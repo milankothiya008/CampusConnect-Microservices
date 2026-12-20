@@ -1,33 +1,33 @@
+
 package com.example.userservice.entity;
 
-import jakarta.persistence.*;
-import lombok.*;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
+import lombok.Builder;
+
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 @Getter
 @Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-@Entity
-@Table(
-        name = "departments",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_departments_name",
-                        columnNames = "name"
-                )
-        }
-)
+@SuperBuilder
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Document(collection = "departments")
 public class Department extends SoftDeleteEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
-    private Long id;
+    private String id;
 
-    @Column(name = "name", nullable = false, length = 100)
+    @Indexed(unique = true)
+    @Field("name")
     private String name;
 
-    @Column(name = "is_active", nullable = false)
+    @Builder.Default
+    @Field("is_active")
     private boolean active = true;
 }

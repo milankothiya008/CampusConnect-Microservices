@@ -2,32 +2,50 @@ package com.example.userservice.security;
 
 import com.example.userservice.entity.User;
 import com.example.userservice.repository.UserRepository;
+
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
 
-
     @Override
+    @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String email) {
-        User user = userRepository.findByEmailAndDeletedFalse(email)
+
+        String normalizedEmail = email.trim().toLowerCase();
+
+        User user = userRepository
+                .findByEmailAndDeletedFalse(normalizedEmail)
                 .orElseThrow(() ->
-                        new UsernameNotFoundException("User not found"));
+                        new UsernameNotFoundException(
+                                "User not found"
+                        )
+                );
 
         return buildUserDetails(user);
     }
 
-    public UserDetails loadUserById(Long userId) {
-        User user = userRepository.findByIdAndDeletedFalse(userId)
+    @Transactional(readOnly = true)
+    public UserDetails loadUserById(String userId) {
+
+        User user = userRepository
+                .findByIdAndDeletedFalse(userId)
                 .orElseThrow(() ->
-                        new UsernameNotFoundException("User not found"));
+                        new UsernameNotFoundException(
+                                "User not found"
+                        )
+                );
 
         return buildUserDetails(user);
     }
@@ -35,9 +53,11 @@ public class CustomUserDetailsService implements UserDetailsService {
     private UserDetails buildUserDetails(User user) {
 
         return org.springframework.security.core.userdetails.User
-                .withUsername(user.getEmail())
+                .withUsername(user.getId())
                 .password(user.getPasswordHash())
-                .authorities("ROLE_" + user.getGlobalRole().name())
+                .authorities(
+                        "ROLE_" + user.getGlobalRole().name()
+                )
                 .disabled(!user.isActive())
                 .build();
     }

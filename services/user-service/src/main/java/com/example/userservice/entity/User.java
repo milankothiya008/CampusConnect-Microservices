@@ -1,103 +1,70 @@
+
 package com.example.userservice.entity;
 
 import com.example.userservice.enums.AccountType;
 import com.example.userservice.enums.GlobalRole;
-import jakarta.persistence.*;
+
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
-import java.util.HashSet;
-import java.util.Set;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
+@SuperBuilder
 @Getter
 @Setter
 @AllArgsConstructor
-@NoArgsConstructor(access = AccessLevel.PROTECTED)// hibernate first fetch data then initiate empty object then return object with data
-@SuperBuilder
-@Entity
-@Table(
-        name = "users",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_users_email",
-                        columnNames = "email"
-                ),
-                @UniqueConstraint(
-                        name = "uk_users_phone",
-                        columnNames = "phone"
-                ),
-                @UniqueConstraint(
-                        name = "uk_users_department_code",
-                        columnNames = "department_code"
-                )
-        }
-)
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Document(collection = "users")
 public class User extends SoftDeleteEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id")
-    private Long id;
+    private String id;
 
-
-    @Column(name = "name", nullable = false, length = 100)
     private String name;
 
-    @Column(name = "email", nullable = false, length = 150)
+    @Indexed(unique = true)
     private String email;
 
-    @Column(name = "password_hash", nullable = false)
+    @Field(value = "password_hash", write = Field.Write.NON_NULL)
     private String passwordHash;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "account_type", nullable = false, length = 30)
+    @Field(value = "account_type", write = Field.Write.NON_NULL)
     private AccountType accountType;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "global_role", nullable = false, length = 30)
+    @Field(value = "global_role", write = Field.Write.NON_NULL)
     private GlobalRole globalRole;
 
-    @Column(name = "department_code", length = 30)
+    @Field(value = "department_code", write = Field.Write.NON_NULL)
     private String departmentCode;
 
-    @Column(name = "batch_code", length = 30)
+    @Field(value = "batch_code", write = Field.Write.NON_NULL)
     private String batchCode;
 
-    @Column(name = "avatar_url", length = 500)
+    @Field(value = "avatar_url", write = Field.Write.NON_NULL)
     private String avatarUrl;
 
-    @Column(name = "phone", length = 20)
+    @Indexed(unique = true, sparse = true)
+    @Field(write = Field.Write.NON_NULL)
     private String phone;
 
-    @Column(name = "email_verified", nullable = false)
+    @Builder.Default
+    @Field("email_verified")
     private boolean emailVerified = false;
 
-    @Column(name = "is_active", nullable = false)
+    @Builder.Default
+    @Field("is_active")
     private boolean active = true;
 
-    @Column(name = "email_preference", nullable = false)
+    @Builder.Default
+    @Field("email_preference")
     private boolean emailPreference = true;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "department_id")
-    private Department department;
+    @Field(value = "department_id", write = Field.Write.NON_NULL)
+    private String departmentId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "batch_id")
-    private Batch batch;
-
-    @ElementCollection
-    @CollectionTable(
-            name = "user_blocks",
-            joinColumns = @JoinColumn(name = "user_id"),
-            uniqueConstraints = {
-                    @UniqueConstraint(
-                            name = "uk_user_blocks_pair",
-                            columnNames = {"user_id", "blocked_user_id"}
-                    )
-            }
-    )
-    @Column(name = "blocked_user_id", nullable = false)
-    @Builder.Default
-    private Set<Long> blockedUsers = new HashSet<>();
+    @Field(value = "batch_id", write = Field.Write.NON_NULL)
+    private String batchId;
 }

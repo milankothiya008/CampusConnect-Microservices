@@ -8,6 +8,12 @@ public record UserResponse(
         String name,
         String email,
         AccountType accountType,
-        GlobalRole globalRole
-) {
-}
+        GlobalRole globalRole,
+        String departmentCode,
+        String batchCode,
+        String avatarUrl,
+        String phone,
+        boolean emailVerified,
+        boolean active,
+        boolean emailPreference
+) {}

@@ -83,20 +83,16 @@ public class RefreshTokenService {
         }
 
         User user = existingToken.getUser();
-
         if (!user.isActive() || user.isDeleted()) {
             throw new InvalidRefreshTokenException(
                     "User account is disabled"
             );
         }
-
         String newRawToken = generateSecureToken();
         String newTokenHash = hashToken(newRawToken);
-
         // Revoke the old refresh token.
         existingToken.setRevokedAt(LocalDateTime.now());
         existingToken.setReplacedByTokenHash(newTokenHash);
-
         // Create replacement refresh token.
         RefreshToken replacement = RefreshToken.builder()
                 .user(user)
@@ -108,7 +104,6 @@ public class RefreshTokenService {
                 .revokedAt(null)
                 .replacedByTokenHash(null)
                 .build();
-
         refreshTokenRepository.save(existingToken);
         refreshTokenRepository.save(replacement);
 
@@ -117,12 +112,9 @@ public class RefreshTokenService {
                 newRawToken
         );
     }
-
     @Transactional
     public void revokeRefreshToken(String rawToken) {
-
         String tokenHash = hashToken(rawToken);
-
         refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .ifPresent(token -> {
 
@@ -134,7 +126,6 @@ public class RefreshTokenService {
                     }
                 });
     }
-
     private String generateSecureToken() {
 
         byte[] randomBytes = new byte[32];
@@ -145,7 +136,6 @@ public class RefreshTokenService {
                 .withoutPadding()
                 .encodeToString(randomBytes);
     }
-
     private String hashToken(String rawToken) {
 
         try {

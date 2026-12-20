@@ -20,6 +20,11 @@ import lombok.*;
 )
 public class Department extends SoftDeleteEntity {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private Long id;
+
     @Column(name = "name", nullable = false, length = 100)
     private String name;
 

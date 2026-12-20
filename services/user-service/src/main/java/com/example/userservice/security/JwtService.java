@@ -21,19 +21,18 @@ public class JwtService {
     public JwtService(
             @Value("${jwt.secret}") String secret,
             @Value("${jwt.access-token-expiration}") long accessTokenExpiration
-    ) {
+    )
+    {
         byte[] keyBytes = Decoders.BASE64.decode(secret);
         this.secretKey = Keys.hmacShaKeyFor(keyBytes);
         this.accessTokenExpiration = accessTokenExpiration;
     }
-
     public String generateAccessToken(User user) {
 
         Date issuedAt = new Date();
         Date expiration = new Date(
                 issuedAt.getTime() + accessTokenExpiration
         );
-
         return Jwts.builder()
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
@@ -44,7 +43,6 @@ public class JwtService {
                 .signWith(secretKey)
                 .compact();
     }
-
     public Claims extractAllClaims(String token) {
 
         return Jwts.parser()
@@ -53,7 +51,6 @@ public class JwtService {
                 .parseSignedClaims(token)
                 .getPayload();
     }
-
     public <T> T extractClaim(
             String token,
             Function<Claims, T> claimsResolver
@@ -61,34 +58,27 @@ public class JwtService {
         Claims claims = extractAllClaims(token);
         return claimsResolver.apply(claims);
     }
-
     public String extractUserId(String token) {
 
         return extractClaim(token, Claims::getSubject);
     }
-
     public String extractEmail(String token) {
 
         return extractClaim(token, claims -> claims.get("email", String.class));
     }
-
     public String extractRole(String token) {
 
         return extractClaim(token, claims -> claims.get("role", String.class));
     }
-
     public Date extractExpiration(String token) {
 
         return extractClaim(token, Claims::getExpiration);
     }
-
     public boolean isTokenExpired(String token) {
 
         return extractExpiration(token).before(new Date());
     }
-
     public boolean isTokenValid(String token) {
-
         try {
             extractAllClaims(token);
             return true;

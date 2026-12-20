@@ -1,8 +1,10 @@
 package com.example.userservice.exception;
 
-public class EmailAlreadyExistsException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+
+public class EmailAlreadyExistsException extends AppException {
 
     public EmailAlreadyExistsException(String message) {
-        super(message);
+        super(message, HttpStatus.ALREADY_REPORTED);
     }
 }

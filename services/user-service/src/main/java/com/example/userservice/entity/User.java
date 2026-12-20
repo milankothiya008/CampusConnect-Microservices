@@ -4,15 +4,16 @@ import com.example.userservice.enums.AccountType;
 import com.example.userservice.enums.GlobalRole;
 import jakarta.persistence.*;
 import lombok.*;
+import lombok.experimental.SuperBuilder;
 
 import java.util.HashSet;
 import java.util.Set;
 
 @Getter
 @Setter
-@NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@NoArgsConstructor(access = AccessLevel.PROTECTED)// hibernate first fetch data then initiate empty object then return object with data
+@SuperBuilder
 @Entity
 @Table(
         name = "users",
@@ -32,6 +33,12 @@ import java.util.Set;
         }
 )
 public class User extends SoftDeleteEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private Long id;
+
 
     @Column(name = "name", nullable = false, length = 100)
     private String name;

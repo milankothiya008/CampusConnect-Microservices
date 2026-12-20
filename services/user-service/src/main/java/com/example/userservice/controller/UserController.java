@@ -1,23 +1,40 @@
 package com.example.userservice.controller;
 
-import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
+import com.example.userservice.dto.request.UpdateProfileRequest;
+import com.example.userservice.dto.response.UserProfileResponse;
+import com.example.userservice.dto.response.UserResponse;
+import com.example.userservice.service.UserService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserController {
 
-    @GetMapping("/me")
-    public Map<String, Object> getCurrentUser(
-            Authentication authentication
-    ) {
-        return Map.of(
-                "userId", authentication.getName(),
-                "authorities", authentication.getAuthorities()
-        );
+    private final UserService userService;
+
+    public UserController(UserService userService) {
+        this.userService = userService;
     }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> getCurrentUser() {
+         UserResponse response = userService.getUser();
+         return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/me/profile")
+    public ResponseEntity<UserProfileResponse> updateMyProfile(
+            @Valid @RequestBody UpdateProfileRequest request
+    ) {
+        UserProfileResponse response =
+                userService.updateMyProfile(request);
+
+        return ResponseEntity.ok(response);
+    }
+
+
+
+
 }

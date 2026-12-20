@@ -3,14 +3,21 @@ package com.example.userservice.dto.request;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
+import java.util.Locale;
+
 public record LoginRequest(
 
-        @NotBlank
-        @Email
+        @NotBlank(message = "Email is required")
+        @Email(message = "Invalid email format")
         String email,
 
-        @NotBlank
+        @NotBlank(message = "Password is required")
         String password
 
 ) {
+        public LoginRequest {
+                if (email != null) {
+                        email = email.trim().toLowerCase(Locale.ROOT);
+                }
+        }
 }

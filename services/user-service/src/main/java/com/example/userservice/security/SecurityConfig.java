@@ -1,5 +1,7 @@
+
 package com.example.userservice.security;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -14,18 +16,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableMethodSecurity
+@RequiredArgsConstructor
 public class SecurityConfig {
 
     private final JwtService jwtService;
-    private final CustomUserDetailsService userDetailsService;
 
-    public SecurityConfig(
-            JwtService jwtService,
-            CustomUserDetailsService userDetailsService
-    ) {
-        this.jwtService = jwtService;
-        this.userDetailsService = userDetailsService;
-    }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -44,11 +39,9 @@ public class SecurityConfig {
             HttpSecurity http
     ) throws Exception {
 
-        JwtAuthenticationFilter jwtAuthenticationFilter =
+        JwtAuthenticationFilter jwtFilter =
                 new JwtAuthenticationFilter(
-                        jwtService,
-                        userDetailsService
-                );
+                        jwtService);
 
         http
                 .csrf(csrf -> csrf.disable())
@@ -62,14 +55,15 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/v1/auth/register",
-                                "/api/v1/auth/login"
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/refresh"
                         ).permitAll()
 
                         .anyRequest().authenticated()
                 )
 
                 .addFilterBefore(
-                        jwtAuthenticationFilter,
+                        jwtFilter,
                         UsernamePasswordAuthenticationFilter.class
                 );
 

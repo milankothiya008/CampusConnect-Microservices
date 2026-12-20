@@ -5,5 +5,14 @@ spring:
   config:
     import: configserver:http://localhost:8888
 
+  cloud:
+    discovery:
+      enabled: false
+
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
 server:
   port: 8081

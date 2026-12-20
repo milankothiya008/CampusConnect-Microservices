@@ -1,8 +1,9 @@
 package com.example.userservice.exception;
 
-public class InvalidRefreshTokenException extends RuntimeException {
+import org.springframework.http.HttpStatus;
 
+public class InvalidRefreshTokenException extends AppException {
     public InvalidRefreshTokenException(String message) {
-        super(message);
+        super(message, HttpStatus.NOT_FOUND);
     }
 }

@@ -21,7 +21,7 @@ public record RegisterRequest(
         String password,
 
         @NotNull(message = "Account type is required")
-        AccountType accountType
+AccountType accountType
 
 ) {
 }

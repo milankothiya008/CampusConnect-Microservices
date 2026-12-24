@@ -1,14 +1,13 @@
 package com.example.userservice.service;
 
 import com.example.userservice.config.JwtProperties;
-import com.example.userservice.dto.request.LoginRequest;
-import com.example.userservice.dto.request.LogoutRequest;
-import com.example.userservice.dto.request.RefreshTokenRequest;
-import com.example.userservice.dto.request.RegisterRequest;
+import com.example.userservice.config.RegistrationProperties;
+import com.example.userservice.dto.request.*;
 import com.example.userservice.dto.response.AuthResponse;
+import com.example.userservice.dto.response.RegistrationResponse;
 import com.example.userservice.dto.response.RotatedRefreshToken;
-import com.example.userservice.dto.response.UserResponse;
 import com.example.userservice.entity.User;
+import com.example.userservice.enums.AccountType;
 import com.example.userservice.enums.GlobalRole;
 import com.example.userservice.exception.EmailAlreadyExistsException;
 import com.example.userservice.mapper.UserMapper;
@@ -24,6 +23,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -36,11 +37,16 @@ private final JwtService jwtService;
 private final RefreshTokenService refreshTokenService;
 private final UserMapper userMapper;
 private final JwtProperties jwtProperties;
+private final RegistrationProperties registrationProperties;
+private final OtpService otpService;
 
 @Transactional
-public UserResponse register(RegisterRequest request) {
+
+public RegistrationResponse register(RegisterRequest request) {
 
     String email = normalizeEmail(request.email());
+
+    validateRegistrationEmail(email, request.accountType());
 
     if (userRepository.existsByEmailAndDeletedFalse(email)) {
         throw new EmailAlreadyExistsException(
@@ -60,23 +66,20 @@ public UserResponse register(RegisterRequest request) {
     user.setDeleted(false);
 
     try {
-        User savedUser = userRepository.save(user);
-
-        log.info("User saved successfully. MongoDB ID: {}", savedUser.getId());
-
-        UserResponse response = userMapper.toResponse(savedUser);
-
-        log.info("UserMapper converted saved user successfully");
-
-        return response;
+        userRepository.save(user);
 
     } catch (DuplicateKeyException ex) {
-        log.warn("User registration failed due to duplicate unique field");
-
         throw new EmailAlreadyExistsException(
                 "Email is already registered"
         );
     }
+
+    otpService.generateAndSendOtp(email);
+
+    return new RegistrationResponse(
+            email,
+            "Registration successful. Please verify your email using the OTP sent."
+    );
 }
 
 public AuthResponse login(LoginRequest request) {
@@ -156,4 +159,88 @@ private String normalizeEmail(String email) {
 public long getAccessTokenExpiration() {
     return jwtProperties.accessTokenExpiration();
 }
+
+    private void validateRegistrationEmail(
+            String email,
+            AccountType accountType
+    ) {
+
+        RegistrationProperties.EmailRule rule =
+                registrationProperties.getEmailRules().get(accountType);
+
+        if (rule == null) {
+            throw new IllegalArgumentException(
+                    "Registration is not allowed for this account type"
+            );
+        }
+
+        if (rule.getPattern() != null &&
+                !email.matches(rule.getPattern())) {
+
+            throw new IllegalArgumentException(
+                    "Email does not match the required format"
+            );
+        }
+
+        if (rule.getAllowedEmails() != null &&
+                rule.getAllowedEmails().length > 0 &&
+                Arrays.stream(rule.getAllowedEmails())
+                        .noneMatch(allowed ->
+                                allowed.equalsIgnoreCase(email))) {
+
+            throw new IllegalArgumentException(
+                    "This email is not authorized to register"
+            );
+        }
+    }
+
+
+    public void verifyEmail(VerifyEmailRequest request) {
+
+        String email = normalizeEmail(request.email());
+
+        User user = userRepository.findByEmailAndDeletedFalse(email)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Invalid email or OTP"
+                ));
+
+        if (user.isEmailVerified()) {
+            throw new IllegalStateException(
+                    "Email is already verified"
+            );
+        }
+
+        boolean valid = otpService.verifyOtp(email, request.otp());
+
+        if (!valid) {
+            throw new IllegalArgumentException(
+                    "Invalid or expired OTP"
+            );
+        }
+
+        user.setEmailVerified(true);
+        userRepository.save(user);
+    }
+
+    public void resendOtp(ResendOtpRequest request) {
+
+        String email = normalizeEmail(request.email());
+
+        User user = userRepository.findByEmailAndDeletedFalse(email)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unable to process OTP request"
+                ));
+
+        if (user.isEmailVerified()) {
+            throw new IllegalStateException(
+                    "Email is already verified"
+            );
+        }
+
+        otpService.generateAndSendOtp(email);
+    }
+
+
+    
+
 }

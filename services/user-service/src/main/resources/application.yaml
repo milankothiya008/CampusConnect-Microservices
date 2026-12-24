@@ -3,7 +3,7 @@ spring:
     name: user-service
 
   config:
-    import: configserver:http://localhost:8888
+    import: configserver:http://localhost:8889
 
   cloud:
     discovery:
@@ -14,5 +14,6 @@ eureka:
     enabled: false
     register-with-eureka: false
     fetch-registry: false
+
 server:
   port: 8081

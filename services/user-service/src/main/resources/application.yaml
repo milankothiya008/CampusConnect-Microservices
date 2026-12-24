@@ -40,6 +40,10 @@ jwt:
   refresh-token-expiration: 604800000 # 7 days, in ms
 
 app:
+  mail:
+    # With Gmail, set MAIL_FROM to the Gmail address (Gmail replaces any other sender with it anyway).
+    from: ${MAIL_FROM:CampusConnect <noreply@campusconnect.local>}
+
   university:
     email-domain: ddu.ac.in
     # Batches of the last N admission years are created automatically at startup.

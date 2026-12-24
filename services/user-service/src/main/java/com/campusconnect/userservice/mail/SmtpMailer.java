@@ -4,8 +4,8 @@ import com.campusconnect.userservice.common.config.AsyncConfig;
 import com.campusconnect.userservice.registration.ExistingAccountNotifier;
 import com.campusconnect.userservice.verification.Purpose;
 import com.campusconnect.userservice.verification.VerificationCodeSender;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -26,10 +26,15 @@ import java.time.Duration;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 class SmtpMailer implements VerificationCodeSender, ExistingAccountNotifier {
 
     private final JavaMailSender mailSender;
+    private final String from;
+
+    SmtpMailer(JavaMailSender mailSender, @Value("${app.mail.from}") String from) {
+        this.mailSender = mailSender;
+        this.from = from;
+    }
 
     @Async(AsyncConfig.MAIL_EXECUTOR)
     @Override
@@ -60,6 +65,7 @@ class SmtpMailer implements VerificationCodeSender, ExistingAccountNotifier {
 
     private void send(String to, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(from); // without a From header, mail filters treat the message as spam
         message.setTo(to);
         message.setSubject(subject);
         message.setText(text);

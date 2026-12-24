@@ -9,8 +9,6 @@ spring:
     config:
       server:
         git:
-          # Local development can point at the local clone instead of GitHub:
-          #   CONFIG_GIT_URI=file:///D:/CampusConnect/CampusConnect_config
           uri: ${CONFIG_GIT_URI:https://github.com/milankothiya008/CampusConnect_config.git}
           default-label: main
           clone-on-start: true
@@ -20,3 +18,19 @@ spring:
 
 # No encrypt.key here on purpose: secrets are no longer stored in the config repository at all.
 # Each service reads them from environment variables (see services/*/.env.example).
+
+---
+# Local development: run with SPRING_PROFILES_ACTIVE=native to serve the files of your local
+# config folder directly, including changes you haven't committed or pushed yet.
+#
+# Don't point the git backend (CONFIG_GIT_URI) at your working copy instead: the git backend treats
+# the repository as its own cache and hard-resets it to origin, which throws away local commits.
+spring:
+  config:
+    activate:
+      on-profile: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: ${CONFIG_NATIVE_DIR:file:///D:/CampusConnect/CampusConnect_config}

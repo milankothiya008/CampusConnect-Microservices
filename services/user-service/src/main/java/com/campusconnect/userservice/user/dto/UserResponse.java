@@ -1,21 +1,17 @@
 package com.campusconnect.userservice.user.dto;
 
-import com.campusconnect.userservice.user.AccountType;
-import com.campusconnect.userservice.user.GlobalRole;
-
-
+import com.campusconnect.userservice.user.Role;
 
 public record UserResponse(
         String id,
         String name,
         String email,
-        AccountType accountType,
-        GlobalRole globalRole,
+        Role role,
         String departmentCode,
         String batchCode,
         String avatarUrl,
         String phone,
-        boolean emailVerified,
         boolean active,
         boolean emailPreference
-) {}
+) {
+}

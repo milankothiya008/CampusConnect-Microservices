@@ -1,0 +1,55 @@
+package com.campusconnect.userservice.common.error;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * Every error this service can return, in one place.
+ *
+ * <p>Each code fixes its HTTP status, so the same problem always gets the same status, and a reviewer
+ * can see the whole error contract of the API in this one file.
+ */
+public enum ErrorCode {
+
+    // 400: the request itself is wrong
+    VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "Some fields are invalid."),
+    EMAIL_NOT_STUDENT_FORMAT(HttpStatus.BAD_REQUEST, "This is not a student email address."),
+    EMAIL_NOT_FACULTY_FORMAT(HttpStatus.BAD_REQUEST, "This is not a faculty email address."),
+    DEPARTMENT_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Your department is not open for registration."),
+    BATCH_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Your batch is not open for registration."),
+    VERIFICATION_FAILED(HttpStatus.BAD_REQUEST, "The code is wrong or has expired."),
+
+    // 401 / 404 / 405
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid email or password."),
+    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Your session has expired. Please sign in again."),
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Please sign in."),
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "User not found."),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "Not found."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not allowed here."),
+
+    // 409: conflicts with data that already exists
+    PHONE_ALREADY_IN_USE(HttpStatus.CONFLICT, "This mobile number is already linked to another account."),
+    ACCOUNT_ALREADY_EXISTS(HttpStatus.CONFLICT, "This email is already verified. Please sign in."),
+
+    // 429: slow down
+    RESEND_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "Please wait before requesting another code."),
+    CODE_LIMIT_REACHED(HttpStatus.TOO_MANY_REQUESTS, "Too many codes were requested for this email. Try again later."),
+
+    // 500: our fault; details go to the log, never to the client
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong on our side. Please try again.");
+
+    private final HttpStatus status;
+    private final String defaultMessage;
+
+    ErrorCode(HttpStatus status, String defaultMessage) {
+        this.status = status;
+        this.defaultMessage = defaultMessage;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String defaultMessage() {
+        return defaultMessage;
+    }
+}

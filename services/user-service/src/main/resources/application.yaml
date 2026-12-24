@@ -1,13 +1,23 @@
+# user-service defaults that are the same in every environment.
+# Environment-specific values and references to secrets come from the config server
+# (CampusConnect_config/user-service.yml). Secrets themselves come from environment variables.
 spring:
   application:
     name: user-service
 
   config:
-    import: configserver:http://localhost:8889
+    # Local development: a git-ignored .env file next to the pom (see .env.example).
+    import: optional:file:.env[.properties]
 
   cloud:
     discovery:
       enabled: false
+
+  data:
+    mongodb:
+      # Creates the @Indexed / @CompoundIndex indexes at startup. Spring Data leaves this off by default,
+      # and without it the unique index on users.email would not exist at all.
+      auto-index-creation: true
 
 eureka:
   client:
@@ -17,3 +27,51 @@ eureka:
 
 server:
   port: 8081
+
+management:
+  health:
+    # Email is sent in the background and isn't needed to serve requests. If the SMTP check counted,
+    # a Gmail outage would mark every instance DOWN and the platform would stop routing traffic to them.
+    mail:
+      enabled: false
+
+jwt:
+  access-token-expiration: 900000     # 15 minutes, in ms
+  refresh-token-expiration: 604800000 # 7 days, in ms
+
+app:
+  university:
+    email-domain: ddu.ac.in
+    # Batches of the last N admission years are created automatically at startup.
+    active-batch-years: 6
+    departments:
+      - { code: CE, name: Computer Engineering }
+      - { code: IT, name: Information Technology }
+      - { code: EC, name: Electronics and Communication }
+      - { code: ME, name: Mechanical Engineering }
+      - { code: EE, name: Electrical Engineering }
+      - { code: CH, name: Chemical Engineering }
+      - { code: CL, name: Civil Engineering }
+
+  verification:
+    code-ttl: 10m
+    max-attempts: 5
+    resend-cooldown: 60s
+    max-codes-per-hour: 5
+    # hmac-secret: from the config server, i.e. the OTP_HMAC_SECRET environment variable
+
+  registration:
+    pending-ttl: 30m
+    cookie:
+      path: /api
+      secure: false
+      same-site: Lax
+
+---
+# Every environment except automated tests reads its configuration from the config server.
+# Tests must not depend on another running service.
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+    import: configserver:${CONFIG_SERVER_URL:http://localhost:8889}

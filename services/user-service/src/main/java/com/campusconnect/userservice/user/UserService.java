@@ -1,13 +1,13 @@
 package com.campusconnect.userservice.user;
 
+import com.campusconnect.userservice.common.error.BusinessException;
+import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.user.dto.UpdateProfileRequest;
 import com.campusconnect.userservice.user.dto.UserProfileResponse;
 import com.campusconnect.userservice.user.dto.UserResponse;
-
-
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -17,26 +17,18 @@ public class UserService {
     private final CurrentUserService currentUserService;
     private final UserRepository userRepository;
 
-    @Transactional(readOnly = true)
     public UserResponse getUser() {
-
-        User user = currentUserService.getCurrentUser();
-
-        return userMapper.toResponse(user);
+        return userMapper.toResponse(currentUserService.getCurrentUser());
     }
 
-    @Transactional
-    public UserProfileResponse updateMyProfile(
-            UpdateProfileRequest request
-    )
-    {
-
+    public UserProfileResponse updateMyProfile(UpdateProfileRequest request) {
         User user = currentUserService.getCurrentUser();
-
-        userMapper.updateProfile(request, user);
-
-        User updatedUser = userRepository.save(user);
-
-        return userMapper.toProfileResponse(updatedUser);
+        PhoneNumber phone = request.phone() == null ? null : PhoneNumber.of(request.phone());
+        user.updateProfile(request.name(), phone, request.emailPreference());
+        try {
+            return userMapper.toProfileResponse(userRepository.save(user));
+        } catch (DuplicateKeyException phoneTaken) {
+            throw new BusinessException(ErrorCode.PHONE_ALREADY_IN_USE);
+        }
     }
 }

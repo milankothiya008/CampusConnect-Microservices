@@ -1,31 +1,22 @@
 package com.campusconnect.userservice.user.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
+import com.campusconnect.userservice.user.ValidPhoneNumber;
 import jakarta.validation.constraints.Size;
 
+/** Every field is optional: {@code null} means "leave unchanged". */
 public record UpdateProfileRequest(
-
-        @NotBlank(message = "Name cannot be blank")
-        @Size(min = 2, max = 100, message = "Name must be between 2 and 100 characters")
+        @Size(min = 2, max = 80, message = "Name must be 2-80 characters")
         String name,
 
-        @Pattern(
-                regexp = "^$|^[0-9+()\\- ]{7,20}$",
-                message = "Invalid phone number format"
-        )
+        @ValidPhoneNumber
         String phone,
 
         Boolean emailPreference
-
 ) {
-        public UpdateProfileRequest {
-                if (name != null) {
-                        name = name.trim();
-                }
 
-                if (phone != null) {
-                        phone = phone.trim();
-                }
+    public UpdateProfileRequest {
+        if (name != null) {
+            name = name.trim();
         }
+    }
 }

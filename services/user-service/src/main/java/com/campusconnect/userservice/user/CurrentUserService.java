@@ -1,16 +1,11 @@
 package com.campusconnect.userservice.user;
 
-import com.campusconnect.userservice.common.error.UnauthorizedException;
-import com.campusconnect.userservice.common.error.UserNotFoundException;
-
-
-
+import com.campusconnect.userservice.common.error.BusinessException;
+import com.campusconnect.userservice.common.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
-
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -19,30 +14,17 @@ public class CurrentUserService {
     private final UserRepository userRepository;
 
     public String getCurrentUserId() {
-
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || "anonymousUser".equals(authentication.getPrincipal())) {
-
-            throw new UnauthorizedException(
-                    "User not authenticated"
-            );
+            throw new BusinessException(ErrorCode.UNAUTHENTICATED);
         }
-
         return authentication.getName();
     }
 
-    @Transactional(readOnly = true)
     public User getCurrentUser() {
-
-        String userId = getCurrentUserId();
-
-        return userRepository.findByIdAndDeletedFalse(userId)
-                .orElseThrow(() ->
-                        new UserNotFoundException("User not found")
-                );
+        return userRepository.findByIdAndDeletedFalse(getCurrentUserId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
     }
 }

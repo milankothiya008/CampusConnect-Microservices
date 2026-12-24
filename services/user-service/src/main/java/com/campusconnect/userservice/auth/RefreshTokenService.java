@@ -1,7 +1,8 @@
 package com.campusconnect.userservice.auth;
 
 import com.campusconnect.userservice.auth.dto.RotatedRefreshToken;
-import com.campusconnect.userservice.common.error.InvalidRefreshTokenException;
+import com.campusconnect.userservice.common.error.BusinessException;
+import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.user.User;
 import com.campusconnect.userservice.user.UserRepository;
 
@@ -68,38 +69,28 @@ public class RefreshTokenService {
         RefreshToken existingToken =
                 refreshTokenRepository.findByTokenHash(tokenHash)
                         .orElseThrow(() ->
-                                new InvalidRefreshTokenException(
-                                        "Invalid refresh token"
-                                )
+                                new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "Invalid refresh token")
                         );
 
         if (existingToken.isRevoked()
                 || existingToken.getRevokedAt() != null) {
 
-            throw new InvalidRefreshTokenException(
-                    "Refresh token has already been revoked"
-            );
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "Refresh token has already been revoked");
         }
 
         if (!existingToken.getExpiresAt().isAfter(now)) {
 
-            throw new InvalidRefreshTokenException(
-                    "Refresh token has expired"
-            );
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "Refresh token has expired");
         }
 
         User user = userRepository
                 .findByIdAndDeletedFalse(existingToken.getUserId())
                 .orElseThrow(() ->
-                        new InvalidRefreshTokenException(
-                                "User account not found"
-                        )
+                        new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "User account not found")
                 );
 
         if (!user.isActive()) {
-            throw new InvalidRefreshTokenException(
-                    "User account is disabled"
-            );
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "User account is disabled");
         }
 
         String newRawToken = generateSecureToken();
@@ -129,9 +120,7 @@ public class RefreshTokenService {
         );
 
         if (revokedToken == null) {
-            throw new InvalidRefreshTokenException(
-                    "Refresh token is invalid, expired or already used"
-            );
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "Refresh token is invalid, expired or already used");
         }
 
         RefreshToken replacement = RefreshToken.builder()

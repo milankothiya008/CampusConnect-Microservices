@@ -44,8 +44,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(user.getId())
                 .claim("email", user.getEmail())
-                .claim("role", user.getGlobalRole().name())
-                .claim("accountType", user.getAccountType().name())
+                .claim("role", user.getRole().name())
                 .issuedAt(issuedAt)
                 .expiration(expiration)
                 .signWith(secretKey)
@@ -89,12 +88,6 @@ public class JwtService {
         );
     }
 
-    public String extractAccountType(String token) {
-        return extractClaim(
-                token,
-                claims -> claims.get("accountType", String.class)
-        );
-    }
 
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);

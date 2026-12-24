@@ -1,0 +1,14 @@
+# Test-only values. MongoDB and Redis connection details come from Testcontainers (@ServiceConnection).
+spring:
+  cloud:
+    config:
+      enabled: false # no config server in tests (see the last document of application.yaml)
+  mail:
+    host: localhost # never contacted: tests replace the mailer with RecordingMailer
+
+jwt:
+  secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQtb2YtYXQtbGVhc3QtMzItYnl0ZXM=
+
+app:
+  verification:
+    hmac-secret: test-only-otp-secret

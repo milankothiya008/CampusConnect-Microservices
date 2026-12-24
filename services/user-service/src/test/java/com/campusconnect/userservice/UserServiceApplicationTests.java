@@ -1,13 +1,11 @@
 package com.campusconnect.userservice;
 
+import com.campusconnect.userservice.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class UserServiceApplicationTests {
+class UserServiceApplicationTests extends IntegrationTest {
 
     @Test
     void contextLoads() {
     }
-
 }

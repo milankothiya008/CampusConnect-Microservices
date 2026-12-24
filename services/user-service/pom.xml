@@ -14,7 +14,7 @@
     </parent>
 
     <!-- Project Details -->
-    <groupId>com.example</groupId>
+    <groupId>com.campusconnect</groupId>
     <artifactId>user-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>user-service</name>

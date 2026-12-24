@@ -1,7 +1,7 @@
 # F01 — User Registration (user-service)
 
 > Status: **IMPLEMENTED** on branch `feature/F01-registration`. Design approved 2026-12-24.
-> Open for you: Task A, Task B (section 9). See section 11 for what changed during implementation.
+> Tasks A and B were done by Claude, at your request. See section 11 for what changed during implementation.
 > SRS: R1.1 Student Registration, R1.2 Faculty Registration, R1.3 Email Verification, S1, S2, S10.
 
 ---
@@ -458,16 +458,18 @@ Note on `PHONE_ALREADY_IN_USE`: it reveals that *some* account uses that number.
 5. **Don't point the config server's git backend at your working copy.** During testing it hard-reset `CampusConnect_config` to `origin/main` and dropped a local commit (recovered from the reflog). Local development now uses the config server's `native` profile, which only reads files.
 6. MongoDB transactions need a replica set: the test MongoDB now runs as one, like Atlas.
 
-**Run it locally:**
+**Run it locally** (no Atlas, no Gmail needed):
 ```
 cd services/user-service
-cp .env.example .env              # fill in the values
-docker compose up -d              # Redis
-# config server, in another terminal:
+cp .env.example .env              # then fill in REDIS_PASSWORD, JWT_SECRET, OTP_HMAC_SECRET
+docker compose up -d              # MongoDB (replica set, port 27018), Redis, Mailpit
+# config server, in a second terminal:
 cd infrastructure/config-server && SPRING_PROFILES_ACTIVE=native mvn spring-boot:run
-mvn spring-boot:run               # user-service on :8081
-mvn test                          # needs Docker running
+# user-service, in a third terminal (or Run in IntelliJ, working directory = services/user-service):
+mvn spring-boot:run               # http://localhost:8081
 ```
+Emails don't leave your PC: open **http://localhost:8025** (Mailpit) to read the verification code.
+`mvn test` needs only Docker; it starts its own MongoDB and Redis.
 
 ## 12. Review checklist for you
 - [ ] D2 — the role comes only from the email; `GlobalRole` and `AccountType` storage are removed.

@@ -27,9 +27,9 @@ Disagreeing is welcome — defending a choice is half the skill.
 - Branch `feature/F01-registration`, small commits with clear messages, a **pull request** with a description — the same workflow as in a company.
 - Your git history becomes a readable log of how the system grew.
 
-### 5. Your turn (you write part of the code)
-Every feature has 1–2 **small, self-contained tasks for you** (a value object, a rule class, a test), with hints.
-I review your code like a senior engineer reviews a junior's pull request: what's good, what to change, and why.
+### 5. Your turn (optional)
+Since F01 you chose: **Claude writes all the code; you read it and ask about anything unclear.**
+Each design doc may still suggest small exercises; skip them or ask for them whenever you want hands-on practice.
 
 ### 6. Break it (learning by failure)
 For the important design decisions we **first write a test that reproduces the problem** — the race condition, the hijacking attack, the duplicate email — watch it fail, then make it pass.
@@ -56,7 +56,7 @@ You then *know* why the design exists, instead of just trusting it.
 ## Rules for you
 - Run everything yourself; don't trust that "it works" from my message.
 - If you can't explain a line, ask — that line is the lesson.
-- Try "Your turn" tasks before looking at hints.
+- Ask about every doubt, however small: a question is how the code becomes yours.
 
 ---
 

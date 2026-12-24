@@ -1,0 +1,34 @@
+# Concepts log
+
+Every concept we use, in plain words, with **where it lives in our code** and a typical interview question.
+Concepts are added when a feature is closed; F01 entries are filled in from its design and will be linked to code after implementation.
+
+| Concept | In one line | Where in CampusConnect | Interview question |
+|---|---|---|---|
+| ADR (Architecture Decision Record) | Write down a decision with its options and reasons, next to the code. | `docs/features/*` | "How do you document architecture decisions?" |
+| 12-Factor config | Secrets come from the environment, never from git. | F01 Step 0 | "How do you manage secrets in microservices?" |
+| Strategy pattern | Interchangeable rule classes behind one interface. | F01 D3 — `UniversityEmailRule` | "Give a real example of the Strategy pattern." |
+| Open/Closed principle | Add behaviour with new classes instead of editing working ones. | F01 D3 | "What does OCP mean in practice?" |
+| Natural key vs surrogate key | A business code (`CE`) vs an internal id (ObjectId). | F01 D4 — `departmentCode` | "When would you store a code instead of a foreign id?" |
+| Value object | A small immutable type that validates and normalises itself. | F01 D5 — `PhoneNumber` | "Entity vs value object?" |
+| TOCTOU race | Checking then acting lets another request slip in between. | F01 D6, D9 (bug B7) | "Why isn't 'check if exists, then insert' enough?" |
+| Unique index as the real guarantee | The database, not application code, enforces uniqueness. | F01 D6, D8 | "How do you prevent duplicates under concurrency?" |
+| Account pre-hijacking | Attacker registers your email first with their password. | F01 D7 | "How would you design a secure sign-up flow?" |
+| Account enumeration | Responses that reveal which emails have accounts. | F01 D7 | "Why should 'forgot password' say the same thing for every email?" |
+| Idempotency | An operation that is safe to repeat. | F01 D8 — verify | "How do you stay consistent across two data stores without a distributed transaction?" |
+| Atomic Redis operations | `SET NX`, Lua scripts: check-and-act in one step. | F01 D9 | "How do you implement a rate limit or cooldown safely?" |
+| Ports & Adapters (Hexagonal) | Business code owns an interface; infrastructure implements it. | F01 D10 — `VerificationCodeSender` | "What is hexagonal architecture and why use it?" |
+| Dependency Inversion | Depend on abstractions, not concrete infrastructure. | F01 D10 | "Explain the D in SOLID with an example." |
+| Bulkhead | Bounded thread pool so one slow dependency can't exhaust the service. | F01 D10 — `AsyncConfig` | "What is the bulkhead pattern?" |
+| Strangler Fig migration | Replace a legacy system piece by piece behind a router. | F01 D11, D12 | "How would you migrate a monolith to microservices?" |
+| API versioning | `/api/v1/...` so the contract can evolve. | F01 D12 | "How do you version REST APIs?" |
+| Package-by-feature | Group code by business capability, not by layer. | F01 D13 | "How do you structure a Spring Boot service?" |
+| Rich vs anemic domain model | Objects that protect their own invariants vs bags of setters. | F01 D14 — `User.register` | "What is an anemic domain model?" |
+| Testcontainers | Integration tests against real databases in Docker. | F01 tests | "How do you test code that uses MongoDB/Redis?" |
+| Stateless service | No request depends on memory of a previous one; shared state lives in Redis or the database. | F01 D16 | "What makes a service horizontally scalable?" |
+| Defence in depth | Two independent protections, so one bug isn't enough to break the guarantee. | F01 §11: Lua single-use code + unique index | "Why have a unique index if the code already checks?" |
+| Fake adapter | A test implementation of a port that records instead of acting. | `support/RecordingMailer` | "Mock vs fake vs stub?" |
+| Testing the test | Break the code on purpose; a good test must turn red. | F01 §11: race test went to 8 accounts | "How do you know your tests actually test something?" |
+| Fail-fast configuration | Validate settings at startup so a missing secret stops the service immediately. | `@Validated` properties records | "Where should configuration errors surface?" |
+| Health check scope | Health should reflect "can I serve requests", not every optional dependency. | `management.health.mail.enabled: false` | "What belongs in a readiness probe?" |
+| Idempotent startup work | Seeding that is safe to run repeatedly and concurrently. | `ReferenceDataSeeder` (upsert + setOnInsert) | "How do you seed data with several instances?" |

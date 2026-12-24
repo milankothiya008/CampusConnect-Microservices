@@ -1,0 +1,33 @@
+# Local infrastructure for user-service.
+# Values come from the .env file next to this file (copy .env.example to .env and fill it in).
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: campusconnect-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 256mb
+      # noeviction: when memory is full, Redis refuses new writes instead of silently
+      # deleting keys - we never want pending registrations or rate limits to vanish.
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  redis_data:

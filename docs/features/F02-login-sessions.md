@@ -61,7 +61,8 @@ user-service is the only **issuer**. Every service (user-service included) is a 
 Every token says which key signed it (`kid`). To rotate: new key with a new id; the old public key goes to `previous-keys` for 15 minutes (the longest a token lives), then is removed. Nobody gets signed out.
 
 ### D5 — Access token: short and minimal
-15 minutes. Claims: `iss`, `aud`, `sub` (user id), `role`, `jti`, `iat`, `exp`. **No email or name:** a JWT is only base64, so anyone holding it can read it.
+15 minutes. Claims: `iss`, `aud`, `sub` (user id), `role`, `department`, `batch` (students only), `jti`, `iat`, `exp` (SRS R1.4). **No email or name:** a JWT is only base64, so anyone holding it can read it.
+Department and batch come from the email address, which never changes, so they can't go out of date. Other services use them for rules like "this drive is for CE, batch 24" without calling user-service.
 A JWT can't be revoked, so its short life *is* the revocation: logout ends the session, and the last access token dies within 15 minutes.
 **Every service checks:** RS256 signature by a key from our JWKS (picked by `kid`), `exp`/`nbf`, `iss`, `aud`, and `iat` present and not in the future.
 Not Spring's `JwtIssuedAtValidator` for `iat`: it also rejects tokens older than 60 s (it's built for DPoP proofs), which would end every session after one minute. The test proves it.
@@ -79,6 +80,7 @@ Each refresh swaps the token. A used token that comes back means someone has a c
 ### D8 — Brute force: 5 attempts per email per 15 min, in Redis
 One Lua script counts **before** the password is checked, so parallel guesses can't slip through (tested: 12 parallel → exactly 5 checked). It counts any email string, so it doesn't reveal which accounts exist. Success resets the count. Per-IP limits belong to the gateway (F07).
 Same answer and same time for "no account", "wrong password", "disabled": an unknown email still runs one BCrypt check.
+An address that is neither a student, faculty nor the admin address is refused **before** the counter and the lookup (SRS R1.4): no account can exist for it.
 
 ### D9 — Refresh token in an HttpOnly cookie
 `cc_refresh`: `HttpOnly` (no JavaScript access), `Path=/api/v1/auth` (not sent with other calls), `Secure` and `SameSite` configurable (production: `Secure; SameSite=None`, because frontend and API are different sites).

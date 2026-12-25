@@ -6,7 +6,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
@@ -16,7 +15,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 
 @Configuration
 @EnableMethodSecurity
@@ -41,16 +41,18 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        RequestMatcher publicEndpoints = new OrRequestMatcher(Arrays.stream(PUBLIC_ENDPOINTS)
-                .<RequestMatcher>map(PathPatternRequestMatcher::pathPattern)
-                .toList());
+        List<RequestMatcher> publicPaths = new ArrayList<>();
+        for (String path : PUBLIC_ENDPOINTS) {
+            publicPaths.add(PathPatternRequestMatcher.pathPattern(path));
+        }
+        RequestMatcher publicEndpoints = new OrRequestMatcher(publicPaths);
         http
                 // No server-side sessions: every request carries its own proof, so any instance can serve it (F01 D16).
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // CSRF = another website making the browser send our cookies. Every endpoint that reads or changes
                 // user data needs a bearer token, which a browser never adds by itself. The cookie-only endpoints
                 // (/refresh, /logout) give another site nothing: it can't read the answer (F02 D9).
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicEndpoints).permitAll()
                         .anyRequest().authenticated())

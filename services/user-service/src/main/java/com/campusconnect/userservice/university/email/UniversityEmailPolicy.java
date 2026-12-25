@@ -29,10 +29,13 @@ public class UniversityEmailPolicy {
         }
         String localPart = normalized.substring(0, normalized.length() - domainSuffix.length());
         // The formats can never match the same address, so the order of the rules doesn't matter.
-        return rules.stream()
-                .map(rule -> rule.match(localPart))
-                .flatMap(Optional::stream)
-                .findFirst();
+        for (UniversityEmailRule rule : rules) {
+            Optional<UniversityIdentity> identity = rule.match(localPart);
+            if (identity.isPresent()) {
+                return identity;
+            }
+        }
+        return Optional.empty();
     }
 
     public String emailDomain() {

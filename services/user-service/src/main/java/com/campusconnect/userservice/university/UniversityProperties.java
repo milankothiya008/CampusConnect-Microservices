@@ -19,6 +19,8 @@ import java.util.List;
 @ConfigurationProperties("app.university")
 public record UniversityProperties(
         @NotBlank String emailDomain,
+        /* The one admin account's address; it matches neither the student nor the faculty format. */
+        @NotBlank String adminEmail,
         @Min(1) int activeBatchYears,
         @NotEmpty List<@Valid DepartmentSeed> departments
 ) {

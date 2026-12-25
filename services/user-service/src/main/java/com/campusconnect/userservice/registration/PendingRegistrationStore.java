@@ -5,7 +5,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.util.Optional;
 
 /**
  * Saves pending registrations in Redis as JSON, under {@code reg:pending:<id>}.
@@ -28,12 +27,16 @@ class PendingRegistrationStore {
                 properties.pendingTtl());
     }
 
-    Optional<PendingRegistration> find(String id) {
+    /** @return {@code null} if there is no such pending registration (never created, expired or finished) */
+    PendingRegistration find(String id) {
         if (id == null) {
-            return Optional.empty();
+            return null;
         }
-        return Optional.ofNullable(redis.opsForValue().get(KEY_PREFIX + id))
-                .map(json -> jsonMapper.readValue(json, PendingRegistration.class));
+        String json = redis.opsForValue().get(KEY_PREFIX + id);
+        if (json == null) {
+            return null;
+        }
+        return jsonMapper.readValue(json, PendingRegistration.class);
     }
 
     void delete(String id) {

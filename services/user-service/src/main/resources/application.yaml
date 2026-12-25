@@ -42,6 +42,7 @@ app:
 
   university:
     email-domain: ddu.ac.in
+    admin-email: admin@ddu.ac.in
     # Batches of the last N admission years are created automatically at startup.
     active-batch-years: 6
     departments:

@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.Optional;
 
 /**
  * Login sessions, kept alive by refresh tokens (F02 D6, D7).
@@ -66,7 +65,10 @@ public class RefreshTokenService {
         // 2. Mark the current token used, unless another request already did: one atomic update.
         if (!markUsed(current, now)) {
             tokens.delete(next); // this request lost the race: undo step 1
-            tokens.findById(current.getId()).filter(RefreshToken::isUsed).ifPresent(used -> reactToReuse(used, now));
+            RefreshToken latest = tokens.findById(current.getId()).orElse(null);
+            if (latest != null && latest.isUsed()) {
+                reactToReuse(latest, now);
+            }
             throw sessionEnded();
         }
         return new Rotation(current.getUserId(), new IssuedRefreshToken(nextValue, next.getExpiresAt()));
@@ -74,7 +76,10 @@ public class RefreshTokenService {
 
     /** Logout: ends the session this token belongs to. Unknown or already-ended tokens are ignored. */
     public void endSession(String tokenValue) {
-        findByValue(tokenValue).ifPresent(token -> revokeSession(token.getSessionId(), Instant.now()));
+        RefreshToken token = findByValue(tokenValue);
+        if (token != null) {
+            revokeSession(token.getSessionId(), Instant.now());
+        }
     }
 
     /** "Sign out everywhere": ends every session of the user. */
@@ -83,8 +88,8 @@ public class RefreshTokenService {
     }
 
     private RefreshToken findCurrentToken(String tokenValue, Instant now) {
-        RefreshToken token = findByValue(tokenValue).orElseThrow(this::sessionEnded);
-        if (token.isRevoked() || token.isExpired(now)) {
+        RefreshToken token = findByValue(tokenValue);
+        if (token == null || token.isRevoked() || token.isExpired(now)) {
             throw sessionEnded();
         }
         if (token.isUsed()) {
@@ -124,11 +129,12 @@ public class RefreshTokenService {
         mongo.updateMulti(active, new Update().set("revoked_at", now), RefreshToken.class);
     }
 
-    private Optional<RefreshToken> findByValue(String tokenValue) {
+    /** @return {@code null} if there is no such token */
+    private RefreshToken findByValue(String tokenValue) {
         if (tokenValue == null || tokenValue.isBlank()) {
-            return Optional.empty();
+            return null;
         }
-        return tokens.findByTokenHash(Hashing.sha256Hex(tokenValue));
+        return tokens.findByTokenHash(Hashing.sha256Hex(tokenValue)).orElse(null);
     }
 
     private String newTokenValue() {

@@ -89,10 +89,11 @@ public class RegistrationService {
      * @param registrationId from the {@code cc_reg} cookie; {@code null} if there was none
      */
     public UserResponse verify(String registrationId, VerifyEmailRequest request) {
-        PendingRegistration pending = pendingRegistrations.find(registrationId)
-                .filter(found -> found.email().equals(request.email()))
-                .orElseThrow(() -> new BusinessException(ErrorCode.VERIFICATION_FAILED,
-                        "This code has expired. Please register again or request a new code."));
+        PendingRegistration pending = findPending(registrationId, request.email());
+        if (pending == null) {
+            throw new BusinessException(ErrorCode.VERIFICATION_FAILED,
+                    "This code has expired. Please register again or request a new code.");
+        }
 
         VerificationResult result = codes.verify(Purpose.REGISTRATION, pending.id(), request.code());
         if (!result.verified()) {
@@ -109,20 +110,30 @@ public class RegistrationService {
      * the same rate limits, so it can't be used to find out who has registered.
      */
     public RegistrationAccepted resend(String registrationId, ResendVerificationRequest request) {
-        var pending = pendingRegistrations.find(registrationId)
-                .filter(found -> found.email().equals(request.email()));
-        if (pending.isPresent()) {
-            codes.issue(Purpose.REGISTRATION, pending.get().id(), request.email());
+        PendingRegistration pending = findPending(registrationId, request.email());
+        if (pending != null) {
+            codes.issue(Purpose.REGISTRATION, pending.id(), request.email());
         } else if (registrationId != null) {
             codes.reserveSend(Purpose.REGISTRATION, registrationId, request.email());
         }
         return accepted(request.email());
     }
 
+    /** The pending registration of this cookie, but only if it is for this email; otherwise {@code null}. */
+    private PendingRegistration findPending(String registrationId, String email) {
+        PendingRegistration pending = pendingRegistrations.find(registrationId);
+        if (pending == null || !pending.email().equals(email)) {
+            return null;
+        }
+        return pending;
+    }
+
     private UniversityIdentity identify(String email, AccountType accountType) {
-        return emailPolicy.identify(email)
-                .filter(identity -> identity.role() == accountType.role())
-                .orElseThrow(() -> wrongEmailFormat(accountType));
+        UniversityIdentity identity = emailPolicy.identify(email).orElse(null);
+        if (identity == null || identity.role() != accountType.role()) {
+            throw wrongEmailFormat(accountType);
+        }
+        return identity;
     }
 
     private BusinessException wrongEmailFormat(AccountType accountType) {

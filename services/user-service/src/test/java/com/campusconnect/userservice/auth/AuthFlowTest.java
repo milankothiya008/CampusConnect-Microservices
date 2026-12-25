@@ -83,6 +83,8 @@ class AuthFlowTest extends AuthTestSupport {
         assertThat(token.getAudience()).containsExactly("campusconnect-api");
         assertThat(token.getSubject()).isEqualTo(student.getId());
         assertThat(token.getClaimAsString("role")).isEqualTo("STUDENT");
+        assertThat(token.getClaimAsString("department")).isEqualTo("CE");
+        assertThat(token.getClaimAsString("batch")).isEqualTo("24");
         assertThat(token.getId()).isNotBlank();
         assertThat(Duration.between(token.getIssuedAt(), token.getExpiresAt())).isEqualTo(Duration.ofMinutes(15));
         assertThat(token.getClaims()).doesNotContainKeys("email", "name"); // anyone holding a JWT can read it
@@ -93,7 +95,7 @@ class AuthFlowTest extends AuthTestSupport {
         User student = createStudent();
         setActive(student, false);
 
-        for (var attempt : List.of(List.of(EMAIL, "wrong-password"), List.of("nobody@ddu.ac.in", PASSWORD), List.of(EMAIL, PASSWORD))) {
+        for (var attempt : List.of(List.of(EMAIL, "wrong-password"), List.of("24ceuog999@ddu.ac.in", PASSWORD), List.of(EMAIL, PASSWORD))) {
             login(attempt.get(0), attempt.get(1))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.errorCode").value("INVALID_CREDENTIALS"));
@@ -112,6 +114,16 @@ class AuthFlowTest extends AuthTestSupport {
         String storedHash = users.findById(student.getId()).orElseThrow().getPasswordHash();
         assertThat(storedHash).startsWith("{bcrypt}");
         assertThat(passwordEncoder.matches(PASSWORD, storedHash)).isTrue();
+    }
+
+    @Test
+    void anAddressThatIsNotAUniversityAccountIsRefusedBeforeAnyLookup() throws Exception {
+        login("someone@gmail.com", PASSWORD)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_CREDENTIALS"));
+
+        // Refused before the attempt counter: such an address can't lock anything.
+        assertThat(redis.hasKey("login:attempts:" + Hashing.sha256Hex("someone@gmail.com"))).isFalse();
     }
 
     @Test

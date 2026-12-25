@@ -225,20 +225,37 @@ class AuthFlowTest extends AuthTestSupport {
         assertThat(ttl.getExpireAfter()).contains(Duration.ZERO);
     }
 
+    @Test
+    void issuedAtMustExistAndMustNotBeInTheFuture() throws Exception {
+        User student = createStudent();
+        Instant now = Instant.now();
+
+        String fromTheFuture = sign(claims(student, "campusconnect-api", now.plusSeconds(600), now.plusSeconds(1500)));
+        String withoutIssuedAt = sign(claims(student, "campusconnect-api", null, now.plusSeconds(600)));
+        for (String token : List.of(fromTheFuture, withoutIssuedAt)) {
+            profile(token).andExpect(status().isUnauthorized());
+        }
+        // Five minutes old is fine: the check must never become "issued in the last minute".
+        profile(sign(claims(student, "campusconnect-api", now.minusSeconds(300), now.plusSeconds(600)))).andExpect(status().isOk());
+    }
+
     private String sign(JwtClaimsSet claims) {
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId("test-key").build();
         return ourEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
+    /** @param issuedAt {@code null} leaves the {@code iat} claim out */
     private static JwtClaimsSet claims(User user, String audience, Instant issuedAt, Instant expiresAt) {
-        return JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer("urn:campusconnect:user-service")
                 .audience(List.of(audience))
                 .subject(user.getId())
                 .claim("role", "STUDENT")
-                .issuedAt(issuedAt)
-                .expiresAt(expiresAt)
-                .build();
+                .expiresAt(expiresAt);
+        if (issuedAt != null) {
+            claims.issuedAt(issuedAt);
+        }
+        return claims.build();
     }
 
     /** An attacker's key: same kid, same claims, different signature. */

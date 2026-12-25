@@ -63,6 +63,8 @@ Every token says which key signed it (`kid`). To rotate: new key with a new id; 
 ### D5 — Access token: short and minimal
 15 minutes. Claims: `iss`, `aud`, `sub` (user id), `role`, `jti`, `iat`, `exp`. **No email or name:** a JWT is only base64, so anyone holding it can read it.
 A JWT can't be revoked, so its short life *is* the revocation: logout ends the session, and the last access token dies within 15 minutes.
+**Every service checks:** RS256 signature by a key from our JWKS (picked by `kid`), `exp`/`nbf`, `iss`, `aud`, and `iat` present and not in the future.
+Not Spring's `JwtIssuedAtValidator` for `iat`: it also rejects tokens older than 60 s (it's built for DPoP proofs), which would end every session after one minute. The test proves it.
 
 ### D6 — Refresh token: opaque, hashed, in MongoDB, no transaction
 - 256 random bits, not a JWT: it means nothing outside our database. We store only its SHA-256 hash.
@@ -125,9 +127,10 @@ Removed: `JwtService`, `JwtProperties`, `JwtAuthenticationFilter`, `CustomUserDe
 | `INVALID_REFRESH_TOKEN` | 401 | no cookie, unknown, used, expired, revoked, or account disabled |
 | `UNAUTHENTICATED` | 401 | missing, forged, expired or foreign access token; `WWW-Authenticate: Bearer` |
 
-## 7. Tests (17 new, all against real MongoDB and Redis)
-- **AuthFlowTest (11):** login and cookie attributes · token header and claims · same answer for wrong password / unknown email / disabled · rotation · refresh ignores an expired bearer · logout (idempotent) · logout-all · JWKS has no private parts · forged, wrong-audience and expired tokens rejected · hash-only storage and TTL index · old password hash upgraded.
+## 7. Tests (24 new)
+- **AuthFlowTest (12, real MongoDB and Redis):** login and cookie attributes · token header and claims · same answer for wrong password / unknown email / disabled · rotation · refresh ignores an expired bearer · logout (idempotent) · logout-all · JWKS has no private parts · forged, wrong-audience and expired tokens rejected · hash-only storage and TTL index · old password hash upgraded · `iat` missing or in the future rejected, 5 minutes old accepted.
 - **AuthBreakItTest (6):** 6th attempt refused even with the right password · success resets the count · 12 parallel guesses → exactly 5 checked · stolen token after the grace period ends the session · 8 parallel refreshes → exactly 1 winner and the session goes on · disabled account can't refresh.
+- **SigningKeysTest (6, no Spring, milliseconds):** old and new key both accepted during a rotation · old key's tokens rejected once removed · JWKS has every public key and no private part · a new key with the old id refused at startup · 1024-bit key refused · the private key never in `toString`.
 - `support/Parallel`: the "same moment" helper, now shared with the registration race tests.
 
 ## 8. Configuration

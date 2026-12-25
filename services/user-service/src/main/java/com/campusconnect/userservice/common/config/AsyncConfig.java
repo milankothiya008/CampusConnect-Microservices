@@ -26,9 +26,12 @@ public class AsyncConfig {
         executor.setCorePoolSize(2);
         executor.setMaxPoolSize(4);
         executor.setQueueCapacity(100);
-        // Queue full: drop the email rather than block request threads. The user can press "resend".
-        executor.setRejectedExecutionHandler((task, pool) ->
-                log.warn("Mail queue is full; an email was not sent"));
+        // An email is refused when all 4 threads are busy and 100 are waiting, or when the pool is
+        // shutting down. Either way, drop it rather than block a request thread; the user can press "resend".
+        // The two causes need different fixes, so the log says which one it was.
+        executor.setRejectedExecutionHandler((task, pool) -> log.warn(pool.isShutdown()
+                ? "Mail pool is shutting down; an email was not sent"
+                : "Mail queue is full; an email was not sent"));
         // On shutdown (e.g. a redeploy), finish sending what is already queued.
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(20);

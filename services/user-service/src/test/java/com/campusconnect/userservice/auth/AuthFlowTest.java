@@ -21,12 +21,14 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -193,17 +195,22 @@ class AuthFlowTest extends AuthTestSupport {
     }
 
     @Test
-    void tokensThatAreForgedForeignOrExpiredAreRejected() throws Exception {
+    void tokensThatAreForgedUnsignedForeignOrExpiredAreRejected() throws Exception {
         User student = createStudent();
         Instant now = Instant.now();
 
         String signedByAnotherKey = foreignEncoder().encode(JwtEncoderParameters.from(
                 JwsHeader.with(SignatureAlgorithm.RS256).keyId("test-key").build(),
                 claims(student, "campusconnect-api", now, now.plusSeconds(600)))).getTokenValue();
+        String unsigned = base64Url("{\"alg\":\"none\"}") + "." + base64Url("""
+                {"iss":"urn:campusconnect:user-service","aud":"campusconnect-api","sub":"%s","role":"ADMIN","iat":%d,"exp":%d}"""
+                .formatted(student.getId(), now.getEpochSecond(), now.plusSeconds(600).getEpochSecond())) + ".";
+        String fromAnotherIssuer = sign(JwtClaimsSet.from(claims(student, "campusconnect-api", now, now.plusSeconds(600)))
+                .issuer("https://accounts.google.com").build());
         String forAnotherAudience = sign(claims(student, "some-other-api", now, now.plusSeconds(600)));
         String expired = sign(claims(student, "campusconnect-api", now.minusSeconds(1200), now.minusSeconds(300)));
 
-        for (String token : List.of(signedByAnotherKey, forAnotherAudience, expired)) {
+        for (String token : List.of(signedByAnotherKey, unsigned, fromAnotherIssuer, forAnotherAudience, expired)) {
             profile(token)
                     .andExpect(status().isUnauthorized())
                     .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
@@ -256,6 +263,10 @@ class AuthFlowTest extends AuthTestSupport {
             claims.issuedAt(issuedAt);
         }
         return claims.build();
+    }
+
+    private static String base64Url(String json) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(json.getBytes(StandardCharsets.UTF_8));
     }
 
     /** An attacker's key: same kid, same claims, different signature. */

@@ -80,6 +80,21 @@ public class User extends SoftDeleteEntity {
         return user;
     }
 
+    /**
+     * The one admin account, created at startup from configuration (F04 D1). It has no department, batch
+     * or phone, and its email isn't "verified" by a code: whoever configures the service chooses it.
+     */
+    public static User createAdmin(String email, String name, String passwordHash) {
+        User user = new User();
+        user.email = Objects.requireNonNull(email, "email");
+        user.role = Role.ADMIN;
+        user.name = Objects.requireNonNull(name, "name");
+        user.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+        user.active = true;
+        user.emailPreference = true;
+        return user;
+    }
+
     /** Changes the fields a user may edit; a {@code null} argument means "leave unchanged". */
     public void updateProfile(String name, PhoneNumber phone, Boolean emailPreference) {
         if (name != null) {

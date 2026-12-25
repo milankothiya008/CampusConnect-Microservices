@@ -1,5 +1,6 @@
 package com.campusconnect.userservice.support;
 
+import com.campusconnect.userservice.admin.AdminAccountSeeder;
 import com.campusconnect.userservice.auth.RefreshCookie;
 import com.campusconnect.userservice.university.email.UniversityEmailPolicy;
 import com.campusconnect.userservice.university.email.UniversityIdentity;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,12 +32,17 @@ public abstract class AccountTestSupport extends IntegrationTest {
 
     public static final String EMAIL = "24ceuog001@ddu.ac.in";
     public static final String PASSWORD = "correct-horse-42";
+    public static final String ADMIN_EMAIL = "admin@ddu.ac.in";
+    public static final String ADMIN_PASSWORD = "test-admin-password-1"; // app.admin.initial-password in the tests
 
     @Autowired
     protected PasswordEncoder passwordEncoder;
 
     @Autowired
     protected UniversityEmailPolicy emailPolicy;
+
+    @Autowired
+    private AdminAccountSeeder adminSeeder;
 
     /** A successful login: the access token and the refresh cookie. */
     public record Session(String accessToken, Cookie refreshCookie) {
@@ -51,6 +58,17 @@ public abstract class AccountTestSupport extends IntegrationTest {
     protected User createAccount(String email, String phone, String name) {
         UniversityIdentity identity = emailPolicy.identify(email).orElseThrow();
         return users.insert(User.register(email, identity, name, passwordEncoder.encode(PASSWORD), PhoneNumber.of(phone)));
+    }
+
+    /** The admin account, created the way the service creates it at startup. */
+    protected User createAdmin() {
+        adminSeeder.run(null);
+        return users.findByEmailAndDeletedFalse(ADMIN_EMAIL).orElseThrow();
+    }
+
+    protected String adminAccessToken() throws Exception {
+        createAdmin();
+        return signIn(ADMIN_EMAIL, ADMIN_PASSWORD).accessToken();
     }
 
     protected void setActive(User user, boolean active) {
@@ -91,6 +109,20 @@ public abstract class AccountTestSupport extends IntegrationTest {
 
     protected ResultActions profile(String accessToken) throws Exception {
         return mvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(accessToken)));
+    }
+
+    protected ResultActions getAs(String accessToken, String path) throws Exception {
+        return mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(accessToken)));
+    }
+
+    protected ResultActions postAs(String accessToken, String path, String json) throws Exception {
+        return mvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, bearer(accessToken))
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    protected ResultActions patchAs(String accessToken, String path, String json) throws Exception {
+        return mvc.perform(patch(path).header(HttpHeaders.AUTHORIZATION, bearer(accessToken))
+                .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     protected static String bearer(String accessToken) {

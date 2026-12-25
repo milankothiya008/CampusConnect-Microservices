@@ -54,6 +54,11 @@ app:
       - { code: CH, name: Chemical Engineering }
       - { code: CL, name: Civil Engineering }
 
+  admin:
+    name: CampusConnect Admin
+    # initial-password: from the config server, i.e. the ADMIN_INITIAL_PASSWORD environment variable.
+    # Used only to create the admin account (app.university.admin-email) on the first start.
+
   verification:
     code-ttl: 10m
     max-attempts: 5

@@ -7,6 +7,8 @@ spring:
     host: localhost # never contacted: tests replace the mailer with RecordingMailer
 
 app:
+  admin:
+    initial-password: test-admin-password-1 # TEST ONLY
   verification:
     hmac-secret: test-only-otp-secret
   auth:

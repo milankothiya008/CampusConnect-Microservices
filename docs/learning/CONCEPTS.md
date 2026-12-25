@@ -44,3 +44,6 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | Reset session (code → short token) | A correct code is swapped for a one-use token that allows one action for 15 minutes. | F03 D2 — `ResetSessionStore` | "How do you design a secure forgot-password flow?" |
 | Atomic single use (GETDEL) | Read and delete in one step, so only one parallel request wins. | F03 D3 — `ResetSessionStore.finish` | "How do you make a token single-use across many instances?" |
 | Audit log | Insert-only who/what/when/target/from/to records of important changes. | F03 D5 — `audit/AuditLog` | "What belongs in an audit log, and why insert-only?" |
+| Bootstrapped admin | The first privileged account comes from configuration at startup, created only if missing. | F04 D1 — `AdminAccountSeeder` | "How do you create the first admin in a system with no admin sign-up?" |
+| Revocation gap of stateless tokens | A deactivated user's access token lives until it expires; the issuer can refuse it at once, others can't. | F04 D3 | "You disable a user. How fast are they locked out of every service?" |
+| Regex injection | User text inside a regex must be quoted, or `.*` matches everything and crafted patterns can be slow. | F04 D4 — `Pattern.quote` | "How do you build a safe search on MongoDB?" |

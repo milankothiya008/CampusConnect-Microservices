@@ -25,4 +25,28 @@ public class Batch extends BaseEntity {
 
     @Field("is_active")
     private boolean active;
+
+    /** A new, active batch, e.g. code {@code 27} and label {@code Batch 2027}. */
+    public static Batch create(String code, String label) {
+        Batch batch = new Batch();
+        batch.code = code;
+        batch.label = label;
+        batch.active = true;
+        return batch;
+    }
+
+    /** Changes the label and/or the active flag; {@code null} means "leave unchanged". The code never changes. */
+    public void update(String label, Boolean active) {
+        if (label != null) {
+            this.label = label;
+        }
+        if (active != null) {
+            this.active = active;
+        }
+    }
+
+    /** For the audit log, e.g. {@code "Batch 2024, active"}. */
+    public String describeState() {
+        return label + (active ? ", active" : ", inactive");
+    }
 }

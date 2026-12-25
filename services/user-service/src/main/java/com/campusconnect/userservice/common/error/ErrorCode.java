@@ -29,12 +29,17 @@ public enum ErrorCode {
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Please sign in."),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "You are not allowed to do this."),
     ACCOUNT_DISABLED(HttpStatus.FORBIDDEN, "This account has been deactivated. Contact the university admin."),
+    DEPARTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "There is no department with this code."),
+    BATCH_NOT_FOUND(HttpStatus.NOT_FOUND, "There is no batch with this code."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "User not found."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not allowed here."),
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Send the body as application/json."),
 
     // 409: conflicts with data that already exists
+    DEPARTMENT_ALREADY_EXISTS(HttpStatus.CONFLICT, "A department with this code already exists."),
+    BATCH_ALREADY_EXISTS(HttpStatus.CONFLICT, "A batch with this code already exists."),
+    CANNOT_CHANGE_ADMIN(HttpStatus.CONFLICT, "The admin account can't be deactivated."),
     PHONE_ALREADY_IN_USE(HttpStatus.CONFLICT, "This mobile number is already linked to another account."),
     ACCOUNT_ALREADY_EXISTS(HttpStatus.CONFLICT, "This email is already verified. Please sign in."),
 

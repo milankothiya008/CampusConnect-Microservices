@@ -11,7 +11,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.time.Year;
 
 /**
@@ -53,7 +53,7 @@ class ReferenceDataSeeder implements ApplicationRunner {
         Update insertOnly = new Update()
                 .setOnInsert(field, value)
                 .setOnInsert("is_active", true)
-                .setOnInsert("created_at", LocalDateTime.now());
+                .setOnInsert("created_at", Instant.now());
         try {
             mongoTemplate.upsert(Query.query(Criteria.where("code").is(code)), insertOnly, type);
         } catch (DuplicateKeyException alreadyInsertedByAnotherInstance) {

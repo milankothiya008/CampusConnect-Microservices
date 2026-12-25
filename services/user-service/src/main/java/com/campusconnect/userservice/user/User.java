@@ -11,7 +11,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Objects;
 
 /**
@@ -61,7 +61,7 @@ public class User extends SoftDeleteEntity {
     private boolean emailPreference;
 
     @Field("email_verified_at")
-    private LocalDateTime emailVerifiedAt;
+    private Instant emailVerifiedAt;
 
     /** Creates the account of someone who has just proved they own {@code email}. */
     public static User register(String email, UniversityIdentity identity, String name,
@@ -76,7 +76,7 @@ public class User extends SoftDeleteEntity {
         user.phone = phone.value();
         user.active = true;
         user.emailPreference = true;
-        user.emailVerifiedAt = LocalDateTime.now();
+        user.emailVerifiedAt = Instant.now();
         return user;
     }
 

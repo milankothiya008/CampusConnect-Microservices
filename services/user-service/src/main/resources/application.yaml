@@ -80,6 +80,8 @@ app:
       max-attempts: 5
       window: 15m
 
+  password-reset:
+    session-ttl: 15m             # a correct code allows choosing a new password for 15 minutes
   registration:
     pending-ttl: 30m
     cookie:

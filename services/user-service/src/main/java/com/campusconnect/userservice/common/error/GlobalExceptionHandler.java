@@ -10,6 +10,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -62,6 +64,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpServletRequest request) {
         return respond(ErrorCode.MALFORMED_REQUEST, request);
+    }
+
+    /** A query parameter is missing, or has the wrong type (e.g. {@code ?page=abc}). */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    ResponseEntity<ApiErrorResponse> handleInvalidParameter(HttpServletRequest request) {
+        return respond(ErrorCode.INVALID_PARAMETER, request);
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)

@@ -1,6 +1,7 @@
 package com.campusconnect.userservice.auth;
 
 import com.campusconnect.userservice.auth.refreshtoken.RefreshToken;
+import com.campusconnect.userservice.support.AccountTestSupport;
 import com.campusconnect.userservice.common.text.Hashing;
 import com.campusconnect.userservice.user.User;
 import org.bson.Document;
@@ -44,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** F02 as a client uses it: sign in, use the API, renew the session, sign out. */
-class AuthFlowTest extends AuthTestSupport {
+class AuthFlowTest extends AccountTestSupport {
 
     private static final int SEVEN_DAYS = (int) Duration.ofDays(7).toSeconds();
 

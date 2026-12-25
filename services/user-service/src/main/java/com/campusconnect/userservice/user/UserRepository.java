@@ -24,4 +24,9 @@ public interface UserRepository extends MongoRepository<User, String> {
     @Query("{ '_id': ?0, 'password_hash': ?1 }")
     @Update("{ '$set': { 'password_hash': ?2 } }")
     long replacePasswordHash(String userId, String currentHash, String newHash);
+
+    /** Sets a new password hash (password reset and change, F03). One update of one field: nothing else is overwritten. */
+    @Query("{ '_id': ?0 }")
+    @Update("{ '$set': { 'password_hash': ?1 } }")
+    long setPasswordHash(String userId, String newHash);
 }

@@ -18,12 +18,17 @@ public enum ErrorCode {
     DEPARTMENT_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Your department is not open for registration."),
     BATCH_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Your batch is not open for registration."),
     VERIFICATION_FAILED(HttpStatus.BAD_REQUEST, "The code is wrong or has expired."),
+    INVALID_PARAMETER(HttpStatus.BAD_REQUEST, "A query parameter or a value in the URL is missing or invalid."),
+    RESET_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "Your password reset has expired. Please request a new code."),
+    INVALID_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "Your current password is wrong."),
+    PASSWORD_UNCHANGED(HttpStatus.BAD_REQUEST, "Choose a password that is different from your current one."),
 
     // 401: who are you? / 403: not allowed / 404, 405, 415: no such endpoint, method or body format
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid email or password."),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Your session has ended. Please sign in again."),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Please sign in."),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "You are not allowed to do this."),
+    ACCOUNT_DISABLED(HttpStatus.FORBIDDEN, "This account has been deactivated. Contact the university admin."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "User not found."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not allowed here."),

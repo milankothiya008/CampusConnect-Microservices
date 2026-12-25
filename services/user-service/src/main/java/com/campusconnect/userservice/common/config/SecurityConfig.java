@@ -31,6 +31,7 @@ public class SecurityConfig {
             "/api/v1/auth/login",
             "/api/v1/auth/refresh",       // the access token has usually expired by then
             "/api/v1/auth/logout",        // must work even with an expired access token
+            "/api/v1/auth/password-reset/**", // forgot password: the user can't sign in
             "/.well-known/jwks.json",     // our public keys, for other services
             "/actuator/health",
             "/actuator/health/**"
@@ -55,6 +56,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicEndpoints).permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 // Spring Security's standard resource server checks "Authorization: Bearer <JWT>" on every
                 // request, with the JwtDecoder from auth.accesstoken.AccessTokenConfig (F02 D2).

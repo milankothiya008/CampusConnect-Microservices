@@ -16,19 +16,19 @@ import java.time.Instant;
  */
 @Component
 @RequiredArgsConstructor
-class RefreshCookie {
+public class RefreshCookie {
 
-    static final String NAME = "cc_refresh";
+    public static final String NAME = "cc_refresh";
 
     private final AuthProperties properties;
 
-    ResponseCookie issue(IssuedRefreshToken token) {
+    public ResponseCookie issue(IssuedRefreshToken token) {
         Duration untilExpiry = Duration.between(Instant.now(), token.expiresAt());
         return properties.refreshToken().cookie().build(NAME, token.value(), untilExpiry);
     }
 
     /** Tells the browser to delete the cookie. */
-    ResponseCookie clear() {
+    public ResponseCookie clear() {
         return properties.refreshToken().cookie().build(NAME, "", Duration.ZERO);
     }
 }

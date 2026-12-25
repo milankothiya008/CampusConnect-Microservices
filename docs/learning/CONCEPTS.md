@@ -41,3 +41,6 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | HttpOnly cookie vs localStorage | JavaScript can't read an HttpOnly cookie, so XSS can't steal it. | F02 D9 — `cc_refresh` | "Where should a SPA keep its tokens?" |
 | Brute-force limit, count before check | Count the attempt atomically before checking, so parallel guesses can't race past. | `count-login-attempt.lua` | "How do you rate-limit login across several instances?" |
 | User enumeration / timing | Same answer and same work for unknown and known accounts. | `AuthService.login` (dummy BCrypt hash) | "How can a login form leak which emails exist?" |
+| Reset session (code → short token) | A correct code is swapped for a one-use token that allows one action for 15 minutes. | F03 D2 — `ResetSessionStore` | "How do you design a secure forgot-password flow?" |
+| Atomic single use (GETDEL) | Read and delete in one step, so only one parallel request wins. | F03 D3 — `ResetSessionStore.finish` | "How do you make a token single-use across many instances?" |
+| Audit log | Insert-only who/what/when/target/from/to records of important changes. | F03 D5 — `audit/AuditLog` | "What belongs in an audit log, and why insert-only?" |

@@ -9,7 +9,7 @@ import lombok.Builder;
 
 import org.springframework.data.mongodb.core.mapping.Field;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Getter
 @Setter
@@ -22,7 +22,7 @@ public abstract class SoftDeleteEntity extends BaseEntity {
     private boolean deleted = false;
 
     @Field("deleted_at")
-    private LocalDateTime deletedAt;
+    private Instant deletedAt;
 
     @Field("deleted_by")
     private String deletedBy;

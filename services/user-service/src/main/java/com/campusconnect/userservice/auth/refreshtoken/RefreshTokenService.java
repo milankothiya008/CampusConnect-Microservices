@@ -4,6 +4,7 @@ import com.campusconnect.userservice.auth.AuthProperties;
 import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.common.text.Hashing;
+import com.campusconnect.userservice.common.text.SecureTokens;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -12,9 +13,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
-import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.Base64;
 
 /**
  * Login sessions, kept alive by refresh tokens (F02 D6, D7).
@@ -30,12 +29,9 @@ import java.util.Base64;
 @RequiredArgsConstructor
 public class RefreshTokenService {
 
-    private static final int TOKEN_BYTES = 32; // 256 random bits: impossible to guess
-
     private final RefreshTokenRepository tokens;
     private final MongoTemplate mongo;
     private final AuthProperties properties;
-    private final SecureRandom random = new SecureRandom();
 
     /** A refresh token as the client receives it, exactly once. We keep only its hash. */
     public record IssuedRefreshToken(String value, Instant expiresAt) {
@@ -46,7 +42,7 @@ public class RefreshTokenService {
     }
 
     public IssuedRefreshToken startSession(String userId) {
-        String value = newTokenValue();
+        String value = SecureTokens.generate();
         AuthProperties.RefreshTokenSettings settings = properties.refreshToken();
         RefreshToken token = tokens.insert(RefreshToken.startSession(
                 userId, Hashing.sha256Hex(value), Instant.now(), settings.ttl(), settings.sessionMaxLifetime()));
@@ -59,7 +55,7 @@ public class RefreshTokenService {
         RefreshToken current = findCurrentToken(tokenValue, now);
 
         // 1. Save the next token first. If we crash right after this line, the old token still works.
-        String nextValue = newTokenValue();
+        String nextValue = SecureTokens.generate();
         RefreshToken next = tokens.insert(current.next(Hashing.sha256Hex(nextValue), now, properties.refreshToken().ttl()));
 
         // 2. Mark the current token used, unless another request already did: one atomic update.
@@ -135,12 +131,6 @@ public class RefreshTokenService {
             return null;
         }
         return tokens.findByTokenHash(Hashing.sha256Hex(tokenValue)).orElse(null);
-    }
-
-    private String newTokenValue() {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     /** One answer for every failure: the client only needs to know "sign in again". */

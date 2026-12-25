@@ -1,6 +1,7 @@
 package com.campusconnect.userservice.auth;
 
 import com.campusconnect.userservice.auth.dto.LoginRequest;
+import com.campusconnect.userservice.support.AccountTestSupport;
 import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.common.text.Hashing;
 import com.campusconnect.userservice.support.Parallel;
@@ -23,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** F02 under attack and under races: what a careful attacker or a busy browser would try. */
-class AuthBreakItTest extends AuthTestSupport {
+class AuthBreakItTest extends AccountTestSupport {
 
     @Autowired
     AuthService authService;

@@ -23,8 +23,18 @@ public class CurrentUserService {
         return authentication.getName();
     }
 
+    /**
+     * The signed-in user's account. A deactivated account is refused at once, even while its last access
+     * token (at most 15 minutes) is still valid.
+     */
     public User getCurrentUser() {
-        return userRepository.findByIdAndDeletedFalse(getCurrentUserId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        User user = userRepository.findByIdAndDeletedFalse(getCurrentUserId()).orElse(null);
+        if (user == null) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+        if (!user.isActive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DISABLED);
+        }
+        return user;
     }
 }

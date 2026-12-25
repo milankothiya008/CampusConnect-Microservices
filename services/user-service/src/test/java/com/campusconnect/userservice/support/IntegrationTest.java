@@ -18,7 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
  *
  * <p>The {@code test} profile skips the config server (see application.yaml): tests must not depend on
  * another running service.
- * Every test starts from an empty Redis and empty users and refresh_tokens collections, so tests can't affect each other.
+ * Every test starts from an empty Redis and empty users, refresh_tokens and audit_events collections,
+ * so tests can't affect each other.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -49,6 +50,7 @@ public abstract class IntegrationTest {
         });
         users.deleteAll();
         mongo.remove(new Query(), "refresh_tokens");
+        mongo.remove(new Query(), "audit_events");
         mailer.clear();
     }
 }

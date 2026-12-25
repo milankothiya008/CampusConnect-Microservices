@@ -13,7 +13,7 @@ import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.LastModifiedBy;
 import org.springframework.data.mongodb.core.mapping.Field;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Getter
 @Setter
@@ -23,11 +23,11 @@ public abstract class BaseEntity {
 
     @CreatedDate
     @Field(value = "created_at", write = Field.Write.NON_NULL)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @LastModifiedDate
     @Field(value = "updated_at", write = Field.Write.NON_NULL)
-    private LocalDateTime updatedAt;
+    private Instant updatedAt;
 
     @CreatedBy
     @Field(value = "created_by", write = Field.Write.NON_NULL)

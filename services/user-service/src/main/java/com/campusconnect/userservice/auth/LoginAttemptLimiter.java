@@ -14,6 +14,7 @@ import java.util.Map;
 
 /**
  * Limits password guessing: at most 5 sign-in attempts per email address per 15 minutes (F02 D8).
+ * Changing a password (F03) shares the same counter: guessing the current password is guessing too.
  *
  * <p>The count lives in Redis, so it is shared by every instance of user-service (stateless, F01 D16).
  * It is kept per account, for any email string, so it never reveals whether an account exists.
@@ -21,7 +22,7 @@ import java.util.Map;
  */
 @Component
 @RequiredArgsConstructor
-class LoginAttemptLimiter {
+public class LoginAttemptLimiter {
 
     @SuppressWarnings("rawtypes")
     private static final RedisScript<List> COUNT_ATTEMPT =
@@ -31,7 +32,7 @@ class LoginAttemptLimiter {
     private final AuthProperties properties;
 
     /** @throws BusinessException {@code TOO_MANY_LOGIN_ATTEMPTS} once the limit is reached */
-    void recordAttempt(String email) {
+    public void recordAttempt(String email) {
         AuthProperties.LoginAttemptSettings limit = properties.loginAttempts();
         @SuppressWarnings("unchecked")
         List<Long> result = (List<Long>) redis.execute(COUNT_ATTEMPT, List.of(key(email)),
@@ -45,7 +46,7 @@ class LoginAttemptLimiter {
     }
 
     /** A successful sign-in starts the count again. */
-    void reset(String email) {
+    public void reset(String email) {
         redis.delete(key(email));
     }
 

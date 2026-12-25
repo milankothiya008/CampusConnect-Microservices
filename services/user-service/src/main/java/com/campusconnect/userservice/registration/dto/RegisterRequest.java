@@ -1,6 +1,7 @@
 package com.campusconnect.userservice.registration.dto;
 
 import com.campusconnect.userservice.common.text.Emails;
+import com.campusconnect.userservice.user.ValidPassword;
 import com.campusconnect.userservice.user.ValidPhoneNumber;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -20,9 +21,7 @@ public record RegisterRequest(
         @ValidPhoneNumber
         String phone,
 
-        /* BCrypt ignores everything after 72 bytes, so a longer password would only look stronger (D15). */
-        @NotBlank(message = "Enter a password")
-        @Size(min = 8, max = 72, message = "Password must be 8-72 characters")
+        @ValidPassword
         String password,
 
         @NotNull(message = "Choose whether you are registering as a student or faculty")

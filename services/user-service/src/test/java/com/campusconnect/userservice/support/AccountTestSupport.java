@@ -1,0 +1,104 @@
+package com.campusconnect.userservice.support;
+
+import com.campusconnect.userservice.auth.RefreshCookie;
+import com.campusconnect.userservice.university.email.UniversityEmailPolicy;
+import com.campusconnect.userservice.university.email.UniversityIdentity;
+import com.campusconnect.userservice.user.PhoneNumber;
+import com.campusconnect.userservice.user.User;
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import org.bson.Document;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Accounts in the database, and short ways to sign in and call the API as them. */
+public abstract class AccountTestSupport extends IntegrationTest {
+
+    public static final String EMAIL = "24ceuog001@ddu.ac.in";
+    public static final String PASSWORD = "correct-horse-42";
+
+    @Autowired
+    protected PasswordEncoder passwordEncoder;
+
+    @Autowired
+    protected UniversityEmailPolicy emailPolicy;
+
+    /** A successful login: the access token and the refresh cookie. */
+    public record Session(String accessToken, Cookie refreshCookie) {
+    }
+
+    // --- accounts ---------------------------------------------------------------------------------
+
+    protected User createStudent() {
+        return createAccount(EMAIL, "9876543210", "Asha Patel");
+    }
+
+    /** A verified student or faculty account; the role, department and batch come from the email. */
+    protected User createAccount(String email, String phone, String name) {
+        UniversityIdentity identity = emailPolicy.identify(email).orElseThrow();
+        return users.insert(User.register(email, identity, name, passwordEncoder.encode(PASSWORD), PhoneNumber.of(phone)));
+    }
+
+    protected void setActive(User user, boolean active) {
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(user.getId())),
+                new Update().set("is_active", active), User.class);
+    }
+
+    /** The actions in the audit log for one target, oldest first. */
+    protected List<String> auditActionsFor(String targetId) {
+        List<String> actions = new ArrayList<>();
+        for (Document event : mongo.getCollection("audit_events").find(new Document("target_id", targetId))) {
+            actions.add(event.getString("action"));
+        }
+        return actions;
+    }
+
+    // --- HTTP -------------------------------------------------------------------------------------
+
+    protected ResultActions login(String email, String password) throws Exception {
+        return mvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email": "%s", "password": "%s"}
+                        """.formatted(email, password)));
+    }
+
+    protected Session signIn() throws Exception {
+        return signIn(EMAIL, PASSWORD);
+    }
+
+    protected Session signIn(String email, String password) throws Exception {
+        return session(login(email, password).andExpect(status().isOk()).andReturn());
+    }
+
+    protected ResultActions refresh(Cookie refreshCookie) throws Exception {
+        return mvc.perform(post("/api/v1/auth/refresh").cookie(refreshCookie));
+    }
+
+    protected ResultActions profile(String accessToken) throws Exception {
+        return mvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(accessToken)));
+    }
+
+    protected static String bearer(String accessToken) {
+        return "Bearer " + accessToken;
+    }
+
+    protected static Session session(MvcResult result) throws Exception {
+        String accessToken = JsonPath.read(result.getResponse().getContentAsString(), "$.data.accessToken");
+        return new Session(accessToken, result.getResponse().getCookie(RefreshCookie.NAME));
+    }
+}

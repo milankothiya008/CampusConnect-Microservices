@@ -1,4 +1,4 @@
-package com.campusconnect.userservice.auth;
+package com.campusconnect.userservice.auth.jwt;
 
 
 import org.springframework.boot.context.properties.ConfigurationProperties;

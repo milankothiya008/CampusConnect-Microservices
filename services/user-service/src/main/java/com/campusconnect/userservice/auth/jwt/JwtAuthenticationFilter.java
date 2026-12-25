@@ -1,4 +1,4 @@
-package com.campusconnect.userservice.auth;
+package com.campusconnect.userservice.auth.jwt;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;

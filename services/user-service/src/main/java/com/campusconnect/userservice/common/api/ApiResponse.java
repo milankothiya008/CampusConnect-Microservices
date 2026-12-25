@@ -3,8 +3,8 @@ package com.campusconnect.userservice.common.api;
 /**
  * Body of every successful response: {@code {"success": true, "message": "...", "data": {...}}}.
  *
- * <p>The same shape the React app already reads from the Node backend, so the frontend can talk to
- * both during the migration without changes (F01 decision D11).
+ * <p>One shape for the whole API (F01 decision D11), so a client needs one piece of code to read it.
+ * The only exception is {@code 204 No Content}, which has no body at all.
  */
 public record ApiResponse<T>(boolean success, String message, T data) {
 

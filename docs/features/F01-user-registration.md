@@ -238,18 +238,23 @@ Both GitHub repos are **public** (checked: GitHub API returns 200 without login)
 - **Why:** **Dependency Inversion** (the D in SOLID) — `RegistrationService` depends on an interface, not on SMTP. In the messaging phase we add `EventVerificationCodeSender` that publishes an event to the broker, and **not one line of `RegistrationService` changes**. Async keeps registration under the SRS 3-second target and isolates SMTP failures; the user can press "resend" after 60 s.
 - **Bounded pool** (for example 4 threads, queue of 100) instead of unlimited threads: if SMTP hangs, we don't exhaust memory (**bulkhead** pattern).
 
-### D11 — Response and error format: compatible with the React app
+### D11 — Response and error format: one envelope for the whole API
+> Revised 2026-12-25: the frontend will be rewritten, so compatibility with the old React app is no longer a reason.
+
 - **Options:**
-  1. Bare DTOs + custom error (today).
-  2. RFC 9457 `ProblemDetail` (the HTTP standard, built into Spring).
-  3. **The envelope the React app already understands:** `{success, message, data}` and `{success:false, message, errorCode, details}`.
-- **Choice:** 3.
-- **Why:** during the **Strangler Fig** migration, the same React app talks to Node and Java at the same time; it reads `message`, `errorCode` and `details` (`frontend/src/api/client.js`). Contract compatibility beats a nicer standard here. A typed `ErrorCode` enum (code + HTTP status + default message) replaces ad-hoc `IllegalArgumentException` (fixes B3, B4).
+  1. Bare DTOs + custom error.
+  2. RFC 9457 `ProblemDetail` for errors (the HTTP standard, built into Spring), bare DTOs for success.
+  3. **One envelope:** `{success, message, data}` and `{success, errorCode, message, details, path, timestamp}`.
+- **Choice:** 3, on **every** endpoint. Only `204 No Content` has no body.
+- **Why:** success and failure have one predictable shape, so a client needs one piece of code to read any answer. A typed `ErrorCode` enum (code + HTTP status + default message) replaces ad-hoc `IllegalArgumentException` (fixes B3, B4). The HTTP status stays correct as well: we never send `200` with `success: false`.
+- **Trade-off:** `ProblemDetail` is understood by generic HTTP tools and ours is not. If we ever publish a public API, reconsider it; only `GlobalExceptionHandler` and `ApiErrorResponse` would change.
+- **Security errors too:** Spring Security's filters run before controllers, where `@RestControllerAdvice` can't see them. `SecurityErrorHandler` passes them on, so a missing token is a JSON `401`, not an empty `403`.
+- **DTO mapping:** entity → response DTO with **MapStruct** (`UserMapper`; an unmapped field fails the build). DTO → entity is *not* generated: `User.register(...)` enforces rules a field copier would skip (D14).
 - **Where it lives:** inside user-service for now. When the **second** service needs it, we extract it to `common-lib` — never build a shared library before two real users exist (otherwise you guess the wrong abstraction).
 
 ### D12 — API paths and field names
-- The service exposes `/api/v1/auth/register`, `/verify-email`, `/resend-verification`, with field `code` (as the frontend sends).
-- **Why `/v1`:** versioning lets us change the contract later without breaking old clients. The gateway will map the frontend's `/api/auth/**` to `/api/v1/auth/**`, so the React app needs no change.
+- The service exposes `/api/v1/auth/register`, `/verify-email`, `/resend-verification`, with field `code`. The signed-in user's own account is `GET` / `PATCH /api/v1/users/me`.
+- **Why `/v1`:** versioning lets us change the contract later without breaking old clients. The new frontend calls these paths directly through the gateway.
 
 ### D13 — Code structure: package-by-feature, a real package name
 - **Options:** package-by-layer (`controller/`, `service/`, `repository/` — today) · **package-by-feature**.
@@ -294,8 +299,9 @@ Both GitHub repos are **public** (checked: GitHub API returns 200 without login)
 com.campusconnect.userservice
 ├── UserServiceApplication
 ├── common
-│   ├── api        ApiResponse<T>                      success envelope (D11)
-│   ├── error      ErrorCode (enum), BusinessException, GlobalExceptionHandler
+│   ├── api        ApiResponse<T>, ApiErrorResponse    one envelope for the whole API (D11)
+│   ├── error      ErrorCode (enum), BusinessException, GlobalExceptionHandler,
+│   │              SecurityErrorHandler                401/403 from the security filters (D11)
 │   └── config     AsyncConfig (bounded pool), PasswordConfig, SecurityConfig
 ├── university                                         "who belongs to the university"
 │   ├── UniversityProperties                           domain = ddu.ac.in
@@ -310,6 +316,8 @@ com.campusconnect.userservice
 │   ├── User                                           rich entity with User.register(...) (D14)
 │   ├── Role (enum)                                    STUDENT, FACULTY, ADMIN (D2)
 │   ├── PhoneNumber                                    value object (D5)
+│   ├── UserController, UserService                    GET / PATCH /users/me
+│   ├── UserMapper                                     entity → UserResponse (MapStruct)
 │   └── UserRepository
 ├── verification                                       reusable for F03 (D9)
 │   ├── OneTimeCodeService                             issue / verify / throttle
@@ -323,8 +331,12 @@ com.campusconnect.userservice
 │   ├── PendingRegistration (record)
 │   ├── PendingRegistrationStore                       Redis adapter (D7)
 │   ├── RegistrationCookie                             builds/reads the cc_reg cookie
-│   └── dto        RegisterRequest, VerifyEmailRequest, ResendVerificationRequest, RegistrationAccepted, RegisteredUser
-└── auth           (existing login/refresh/logout moved here; logic unchanged until F02)
+│   └── dto        RegisterRequest, VerifyEmailRequest, ResendVerificationRequest, RegistrationAccepted
+└── auth                                               login / refresh / logout; logic unchanged until F02
+    ├── AuthController, AuthService, CustomUserDetailsService
+    ├── jwt            JwtService, JwtProperties, JwtAuthenticationFilter
+    ├── refreshtoken   RefreshToken, its repository and service
+    └── dto            LoginRequest, RefreshTokenRequest, LogoutRequest, AuthResponse
 ```
 
 ### Design principles visible in this design
@@ -384,12 +396,20 @@ Why **202** and not 201: nothing has been *created* yet — the request was acce
 ```json
 { "success": true, "message": "Email verified. You can now sign in.",
   "data": { "id": "…", "name": "Asha Patel", "email": "…", "role": "STUDENT",
-            "departmentCode": "CE", "batchCode": "24" } }
+            "departmentCode": "CE", "batchCode": "24", "phone": "+919876543210", … } }
 ```
-Matches the current app, which sends the user to the login page after verification.
+`data` is the same `UserResponse` that login and `GET /users/me` return: one DTO for one concept.
 
 ### `POST /api/v1/auth/resend-verification` → `202 Accepted`
 `{ "email": "…" }` + cookie → same generic message as register.
+
+### Every error looks like this
+```json
+{ "success": false, "errorCode": "VALIDATION_FAILED", "message": "Some fields are invalid.",
+  "details": { "phone": "Enter a valid 10-digit Indian mobile number" },
+  "path": "/api/v1/auth/register", "timestamp": "2026-12-25T08:30:00Z" }
+```
+`details` is left out when there is nothing to add. Tested in `api/ApiContractTest`.
 
 ### Error codes
 | errorCode | HTTP | When |
@@ -402,6 +422,10 @@ Matches the current app, which sends the user to the login page after verificati
 | `RESEND_TOO_SOON` | 429 | within 60 s; `Retry-After` header |
 | `CODE_LIMIT_REACHED` | 429 | 5 codes in the last hour for this inbox |
 | `ACCOUNT_ALREADY_EXISTS` | 409 | only in the verify race (D8) |
+| `MALFORMED_REQUEST` | 400 | the body is not valid JSON, or a value has the wrong type |
+| `UNAUTHENTICATED` / `INVALID_CREDENTIALS` / `INVALID_REFRESH_TOKEN` | 401 | no valid token / wrong login / session ended |
+| `ACCESS_DENIED` | 403 | signed in, but the role doesn't allow it |
+| `NOT_FOUND` / `METHOD_NOT_ALLOWED` / `UNSUPPORTED_MEDIA_TYPE` | 404 / 405 / 415 | no such endpoint, method or body format |
 | `INTERNAL_ERROR` | 500 | anything unexpected; details only in logs |
 
 Note on `PHONE_ALREADY_IN_USE`: it reveals that *some* account uses that number. We accept that (phone numbers are far less sensitive than emails, and the user needs to know why they can't register). Flag it if you disagree.
@@ -474,6 +498,6 @@ Emails don't leave your PC: open **http://localhost:8025** (Mailpit) to read the
 ## 12. Review checklist for you
 - [ ] D2 — the role comes only from the email; `GlobalRole` and `AccountType` storage are removed.
 - [ ] D7 — pending registration in Redis + cookie (the biggest change from the current code).
-- [ ] D11 — keep the React app's response format instead of `ProblemDetail`.
+- [ ] D11 — one envelope on every endpoint instead of `ProblemDetail`.
 - [ ] D13 — rename the package to `com.campusconnect.userservice` and restructure by feature.
 - [ ] Anything that isn't clear enough to explain to someone else.

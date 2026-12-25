@@ -1,4 +1,4 @@
-package com.campusconnect.userservice.auth;
+package com.campusconnect.userservice.auth.jwt;
 
 import com.campusconnect.userservice.user.User;
 

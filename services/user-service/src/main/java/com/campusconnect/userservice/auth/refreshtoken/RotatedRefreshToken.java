@@ -1,4 +1,4 @@
-package com.campusconnect.userservice.auth.dto;
+package com.campusconnect.userservice.auth.refreshtoken;
 
 import com.campusconnect.userservice.user.User;
 

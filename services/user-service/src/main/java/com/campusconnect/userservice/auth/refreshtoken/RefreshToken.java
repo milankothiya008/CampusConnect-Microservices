@@ -1,5 +1,5 @@
 
-package com.campusconnect.userservice.auth;
+package com.campusconnect.userservice.auth.refreshtoken;
 
 import com.campusconnect.userservice.common.persistence.BaseEntity;
 

@@ -12,19 +12,22 @@ public enum ErrorCode {
 
     // 400: the request itself is wrong
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "Some fields are invalid."),
+    MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "The request body is missing or is not valid JSON for this endpoint."),
     EMAIL_NOT_STUDENT_FORMAT(HttpStatus.BAD_REQUEST, "This is not a student email address."),
     EMAIL_NOT_FACULTY_FORMAT(HttpStatus.BAD_REQUEST, "This is not a faculty email address."),
     DEPARTMENT_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Your department is not open for registration."),
     BATCH_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Your batch is not open for registration."),
     VERIFICATION_FAILED(HttpStatus.BAD_REQUEST, "The code is wrong or has expired."),
 
-    // 401 / 404 / 405
+    // 401: who are you? / 403: not allowed / 404, 405, 415: no such endpoint, method or body format
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid email or password."),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Your session has expired. Please sign in again."),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Please sign in."),
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "You are not allowed to do this."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "User not found."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not allowed here."),
+    UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Send the body as application/json."),
 
     // 409: conflicts with data that already exists
     PHONE_ALREADY_IN_USE(HttpStatus.CONFLICT, "This mobile number is already linked to another account."),

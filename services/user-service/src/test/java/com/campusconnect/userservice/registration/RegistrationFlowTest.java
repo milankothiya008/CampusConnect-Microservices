@@ -54,7 +54,7 @@ class RegistrationFlowTest extends RegistrationTestSupport {
                                 {"email": "%s", "password": "%s"}
                                 """.formatted(STUDENT_EMAIL, PASSWORD)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty());
     }
 
     @Test

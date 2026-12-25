@@ -1,9 +1,9 @@
 package com.campusconnect.userservice.auth.dto;
 
+import com.campusconnect.userservice.common.text.Emails;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
-import java.util.Locale;
 
 public record LoginRequest(
 
@@ -15,9 +15,8 @@ public record LoginRequest(
         String password
 
 ) {
-        public LoginRequest {
-                if (email != null) {
-                        email = email.trim().toLowerCase(Locale.ROOT);
-                }
-        }
+
+    public LoginRequest {
+        email = Emails.normalize(email);
+    }
 }

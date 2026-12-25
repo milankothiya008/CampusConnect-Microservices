@@ -1,84 +1,116 @@
 package com.campusconnect.userservice.common.error;
 
 import com.campusconnect.userservice.common.api.ApiErrorResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Turns every exception into the same JSON error shape ({@link ApiErrorResponse}).
  *
  * <p>Controllers and services never build error responses themselves; they throw, and this one class
- * decides what the client sees.
+ * decides what the client sees. Errors raised by Spring Security before a controller runs arrive here
+ * too, through {@link SecurityErrorHandler}.
  */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    // --- Our own rules ----------------------------------------------------------------------------
+
     @ExceptionHandler(BusinessException.class)
-    ResponseEntity<ApiErrorResponse> handleBusiness(BusinessException exception) {
+    ResponseEntity<ApiErrorResponse> handleBusiness(BusinessException exception, HttpServletRequest request) {
         ResponseEntity.BodyBuilder response = ResponseEntity.status(exception.errorCode().status());
         Object retryAfter = exception.details().get(BusinessException.RETRY_AFTER_SECONDS);
         if (retryAfter != null) {
             response.header(HttpHeaders.RETRY_AFTER, retryAfter.toString());
         }
-        return response.body(ApiErrorResponse.of(exception.errorCode(), exception.getMessage(), exception.details()));
+        return response.body(ApiErrorResponse.of(
+                exception.errorCode(), exception.getMessage(), exception.details(), request.getRequestURI()));
     }
 
-    /** {@code @Valid} failed: answer with one message per field, so the form can show each next to its input. */
+    // --- The request itself is wrong --------------------------------------------------------------
+
+    /** {@code @Valid} failed: one message per field, so a form can show each next to its input. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    ResponseEntity<ApiErrorResponse> handleInvalidFields(MethodArgumentNotValidException exception) {
-        Map<String, Object> fieldErrors = new LinkedHashMap<>();
+    ResponseEntity<ApiErrorResponse> handleInvalidFields(MethodArgumentNotValidException exception,
+                                                         HttpServletRequest request) {
+        Map<String, Object> fieldErrors = new TreeMap<>(); // sorted: the same mistake gives the same answer
         for (FieldError error : exception.getBindingResult().getFieldErrors()) {
             fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
-        String firstMessage = fieldErrors.values().stream()
-                .findFirst()
-                .map(Object::toString)
-                .orElse(ErrorCode.VALIDATION_FAILED.defaultMessage());
-        return build(ErrorCode.VALIDATION_FAILED, firstMessage, fieldErrors);
+        ErrorCode errorCode = ErrorCode.VALIDATION_FAILED;
+        return ResponseEntity.status(errorCode.status()).body(ApiErrorResponse.of(
+                errorCode, errorCode.defaultMessage(), fieldErrors, request.getRequestURI()));
     }
 
     /** Body is not valid JSON, or a value has the wrong type (e.g. accountType "ADMIN"). */
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiErrorResponse> handleUnreadableBody() {
-        return build(ErrorCode.VALIDATION_FAILED, "The request body is not valid.", Map.of());
+    ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpServletRequest request) {
+        return respond(ErrorCode.MALFORMED_REQUEST, request);
     }
 
-    @ExceptionHandler(AuthenticationException.class)
-    ResponseEntity<ApiErrorResponse> handleAuthentication() {
-        return build(ErrorCode.INVALID_CREDENTIALS, ErrorCode.INVALID_CREDENTIALS.defaultMessage(), Map.of());
-    }
-
-    @ExceptionHandler(NoResourceFoundException.class)
-    ResponseEntity<ApiErrorResponse> handleNotFound() {
-        return build(ErrorCode.NOT_FOUND, ErrorCode.NOT_FOUND.defaultMessage(), Map.of());
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ApiErrorResponse> handleUnsupportedMediaType(HttpServletRequest request) {
+        return respond(ErrorCode.UNSUPPORTED_MEDIA_TYPE, request);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    ResponseEntity<ApiErrorResponse> handleMethodNotAllowed() {
-        return build(ErrorCode.METHOD_NOT_ALLOWED, ErrorCode.METHOD_NOT_ALLOWED.defaultMessage(), Map.of());
+    ResponseEntity<ApiErrorResponse> handleMethodNotAllowed(HttpServletRequest request) {
+        return respond(ErrorCode.METHOD_NOT_ALLOWED, request);
     }
 
-    /** Anything else is a bug or an outage: log everything, tell the client nothing internal. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ApiErrorResponse> handleNotFound(HttpServletRequest request) {
+        return respond(ErrorCode.NOT_FOUND, request);
+    }
+
+    // --- Security ---------------------------------------------------------------------------------
+
+    /** 401: a protected endpoint was called without a valid token. */
+    @ExceptionHandler(InsufficientAuthenticationException.class)
+    ResponseEntity<ApiErrorResponse> handleNotSignedIn(HttpServletRequest request) {
+        return respond(ErrorCode.UNAUTHENTICATED, request);
+    }
+
+    /** 401: login failed. Never says whether the email or the password was the wrong one. */
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ApiErrorResponse> handleFailedLogin(HttpServletRequest request) {
+        return respond(ErrorCode.INVALID_CREDENTIALS, request);
+    }
+
+    /** 403: we know who you are, but your role doesn't allow this. */
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ApiErrorResponse> handleAccessDenied(HttpServletRequest request) {
+        return respond(ErrorCode.ACCESS_DENIED, request);
+    }
+
+    // --- Everything else --------------------------------------------------------------------------
+
+    /** A bug or an outage: log everything, tell the client nothing internal. */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception) {
-        log.error("Unexpected error", exception);
-        return build(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.defaultMessage(), Map.of());
+    ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception, HttpServletRequest request) {
+        log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), exception);
+        return respond(ErrorCode.INTERNAL_ERROR, request);
     }
 
-    private ResponseEntity<ApiErrorResponse> build(ErrorCode errorCode, String message, Map<String, Object> details) {
-        return ResponseEntity.status(errorCode.status()).body(ApiErrorResponse.of(errorCode, message, details));
+    private static ResponseEntity<ApiErrorResponse> respond(ErrorCode errorCode, HttpServletRequest request) {
+        return ResponseEntity.status(errorCode.status()).body(ApiErrorResponse.of(
+                errorCode, errorCode.defaultMessage(), Map.of(), request.getRequestURI()));
     }
 }

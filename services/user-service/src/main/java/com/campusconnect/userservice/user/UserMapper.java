@@ -1,14 +1,21 @@
 package com.campusconnect.userservice.user;
 
-import com.campusconnect.userservice.user.dto.UserProfileResponse;
 import com.campusconnect.userservice.user.dto.UserResponse;
 import org.mapstruct.Mapper;
+import org.mapstruct.MappingConstants;
+import org.mapstruct.ReportingPolicy;
 
-/** Entity to response DTO. MapStruct generates the code at compile time (see target/generated-sources). */
-@Mapper(componentModel = "spring")
+/**
+ * Entity to response DTO. MapStruct writes the code at compile time (see target/generated-sources).
+ *
+ * <p>{@code ERROR}: if a DTO field has no matching entity field, the build fails, instead of the API
+ * quietly returning {@code null}.
+ *
+ * <p>Only this direction is mapped. Creating a user goes through {@link User#register}, because that
+ * method enforces rules, and a generated mapper would just copy fields past them (F01 decision D14).
+ */
+@Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface UserMapper {
 
     UserResponse toResponse(User user);
-
-    UserProfileResponse toProfileResponse(User user);
 }

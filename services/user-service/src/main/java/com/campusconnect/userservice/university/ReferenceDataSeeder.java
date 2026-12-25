@@ -39,7 +39,7 @@ class ReferenceDataSeeder implements ApplicationRunner {
         properties.departments().forEach(department ->
                 insertIfMissing(Department.class, department.code(), "name", department.name()));
 
-        // The last N admission years, e.g. 2021-2026 in 2026, the same rule the Node app uses.
+        // The last N admission years, e.g. 2021-2026 in 2026.
         int currentYear = Year.now().getValue();
         for (int offset = 0; offset < properties.activeBatchYears(); offset++) {
             String code = String.format("%02d", (currentYear - offset) % 100);

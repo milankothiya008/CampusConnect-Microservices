@@ -1,6 +1,5 @@
-package com.campusconnect.userservice.auth;
+package com.campusconnect.userservice.auth.refreshtoken;
 
-import com.campusconnect.userservice.auth.dto.RotatedRefreshToken;
 import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.user.User;

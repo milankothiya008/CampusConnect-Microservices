@@ -2,10 +2,10 @@ package com.campusconnect.userservice.registration;
 
 import com.campusconnect.userservice.common.api.ApiResponse;
 import com.campusconnect.userservice.registration.dto.RegisterRequest;
-import com.campusconnect.userservice.registration.dto.RegisteredUser;
 import com.campusconnect.userservice.registration.dto.RegistrationAccepted;
 import com.campusconnect.userservice.registration.dto.ResendVerificationRequest;
 import com.campusconnect.userservice.registration.dto.VerifyEmailRequest;
+import com.campusconnect.userservice.user.dto.UserResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -40,10 +40,10 @@ public class RegistrationController {
     }
 
     @PostMapping("/verify-email")
-    public ResponseEntity<ApiResponse<RegisteredUser>> verifyEmail(
+    public ResponseEntity<ApiResponse<UserResponse>> verifyEmail(
             @CookieValue(name = RegistrationCookie.NAME, required = false) String cookie,
             @Valid @RequestBody VerifyEmailRequest request) {
-        RegisteredUser user = registrationService.verify(RegistrationCookie.readId(cookie), request);
+        UserResponse user = registrationService.verify(RegistrationCookie.readId(cookie), request);
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, registrationCookie.clear().toString())
                 .body(ApiResponse.of("Email verified. You can now sign in.", user));

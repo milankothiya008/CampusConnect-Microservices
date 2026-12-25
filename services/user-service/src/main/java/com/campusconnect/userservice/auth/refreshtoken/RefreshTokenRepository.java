@@ -1,4 +1,4 @@
-package com.campusconnect.userservice.auth;
+package com.campusconnect.userservice.auth.refreshtoken;
 
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;

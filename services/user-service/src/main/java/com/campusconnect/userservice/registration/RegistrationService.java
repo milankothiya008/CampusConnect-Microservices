@@ -4,7 +4,6 @@ import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.registration.dto.AccountType;
 import com.campusconnect.userservice.registration.dto.RegisterRequest;
-import com.campusconnect.userservice.registration.dto.RegisteredUser;
 import com.campusconnect.userservice.registration.dto.RegistrationAccepted;
 import com.campusconnect.userservice.registration.dto.ResendVerificationRequest;
 import com.campusconnect.userservice.registration.dto.VerifyEmailRequest;
@@ -13,7 +12,9 @@ import com.campusconnect.userservice.university.email.UniversityEmailPolicy;
 import com.campusconnect.userservice.university.email.UniversityIdentity;
 import com.campusconnect.userservice.user.PhoneNumber;
 import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.user.UserMapper;
 import com.campusconnect.userservice.user.UserRepository;
+import com.campusconnect.userservice.user.dto.UserResponse;
 import com.campusconnect.userservice.verification.OneTimeCodeProperties;
 import com.campusconnect.userservice.verification.OneTimeCodeService;
 import com.campusconnect.userservice.verification.Purpose;
@@ -41,6 +42,7 @@ public class RegistrationService {
     private final UniversityEmailPolicy emailPolicy;
     private final ReferenceDataService referenceData;
     private final UserRepository users;
+    private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final PendingRegistrationStore pendingRegistrations;
     private final OneTimeCodeService codes;
@@ -86,7 +88,7 @@ public class RegistrationService {
      *
      * @param registrationId from the {@code cc_reg} cookie; {@code null} if there was none
      */
-    public RegisteredUser verify(String registrationId, VerifyEmailRequest request) {
+    public UserResponse verify(String registrationId, VerifyEmailRequest request) {
         PendingRegistration pending = pendingRegistrations.find(registrationId)
                 .filter(found -> found.email().equals(request.email()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.VERIFICATION_FAILED,
@@ -99,7 +101,7 @@ public class RegistrationService {
 
         User user = createUser(pending);
         pendingRegistrations.delete(pending.id());
-        return RegisteredUser.from(user);
+        return userMapper.toResponse(user);
     }
 
     /**

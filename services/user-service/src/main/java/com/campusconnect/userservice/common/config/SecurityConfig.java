@@ -1,7 +1,8 @@
 package com.campusconnect.userservice.common.config;
 
-import com.campusconnect.userservice.auth.JwtAuthenticationFilter;
-import com.campusconnect.userservice.auth.JwtService;
+import com.campusconnect.userservice.auth.jwt.JwtAuthenticationFilter;
+import com.campusconnect.userservice.auth.jwt.JwtService;
+import com.campusconnect.userservice.common.error.SecurityErrorHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,6 +32,7 @@ public class SecurityConfig {
     };
 
     private final JwtService jwtService;
+    private final SecurityErrorHandler securityErrorHandler;
 
     @Bean
     AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
@@ -49,6 +51,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .anyRequest().authenticated())
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(securityErrorHandler)
+                        .accessDeniedHandler(securityErrorHandler))
                 // Created here instead of as a bean: a Filter bean would also be registered by Spring Boot
                 // in the normal servlet chain, and the filter would run outside Spring Security as well.
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);

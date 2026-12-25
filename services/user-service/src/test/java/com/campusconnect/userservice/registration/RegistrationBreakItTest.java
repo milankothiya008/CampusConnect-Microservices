@@ -1,7 +1,7 @@
 package com.campusconnect.userservice.registration;
 
-import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.registration.dto.ResendVerificationRequest;
+import com.campusconnect.userservice.support.Parallel;
 import com.campusconnect.userservice.registration.dto.VerifyEmailRequest;
 import com.campusconnect.userservice.user.User;
 import jakarta.servlet.http.Cookie;
@@ -11,12 +11,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.IndexInfo;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -108,7 +103,8 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
         Cookie cookie = registerStudent(STUDENT_EMAIL, "9876543210");
         var request = new VerifyEmailRequest(STUDENT_EMAIL, mailer.lastCodeFor(STUDENT_EMAIL));
 
-        int succeeded = runAtTheSameMoment(8, () -> registrationService.verify(cookie.getValue(), request));
+        long succeeded = Parallel.successes(Parallel.callAtTheSameMoment(8,
+                () -> registrationService.verify(cookie.getValue(), request)));
 
         assertThat(succeeded).isEqualTo(1);
         assertThat(users.count()).isEqualTo(1);
@@ -120,43 +116,10 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
         Cookie cookie = registerStudent(STUDENT_EMAIL, "9876543210");
         skipResendCooldown(cookie);
 
-        int succeeded = runAtTheSameMoment(10,
-                () -> registrationService.resend(cookie.getValue(), new ResendVerificationRequest(STUDENT_EMAIL)));
+        long succeeded = Parallel.successes(Parallel.callAtTheSameMoment(10,
+                () -> registrationService.resend(cookie.getValue(), new ResendVerificationRequest(STUDENT_EMAIL))));
 
         assertThat(succeeded).isEqualTo(1);
         assertThat(mailer.codesFor(STUDENT_EMAIL)).as("1 from register + 1 resend").hasSize(2);
-    }
-
-    /**
-     * Starts {@code threads} threads that all wait at a gate, opens the gate, and counts how many calls
-     * returned normally. A call that throws BusinessException counts as refused; anything else fails the test.
-     */
-    private static int runAtTheSameMoment(int threads, Runnable call) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
-        CountDownLatch gate = new CountDownLatch(1);
-        try {
-            List<Future<Boolean>> results = new ArrayList<>();
-            for (int i = 0; i < threads; i++) {
-                results.add(pool.submit(() -> {
-                    gate.await();
-                    try {
-                        call.run();
-                        return true;
-                    } catch (BusinessException refused) {
-                        return false;
-                    }
-                }));
-            }
-            gate.countDown();
-            int succeeded = 0;
-            for (Future<Boolean> result : results) {
-                if (result.get()) {
-                    succeeded++;
-                }
-            }
-            return succeeded;
-        } finally {
-            pool.shutdownNow();
-        }
     }
 }

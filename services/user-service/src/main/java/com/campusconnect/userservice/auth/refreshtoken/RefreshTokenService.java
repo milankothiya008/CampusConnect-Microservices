@@ -1,202 +1,144 @@
 package com.campusconnect.userservice.auth.refreshtoken;
 
+import com.campusconnect.userservice.auth.AuthProperties;
 import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.common.error.ErrorCode;
-import com.campusconnect.userservice.user.User;
-import com.campusconnect.userservice.user.UserRepository;
-
-
-
+import com.campusconnect.userservice.common.text.Hashing;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.Optional;
 
+/**
+ * Login sessions, kept alive by refresh tokens (F02 D6, D7).
+ *
+ * <p>Each refresh swaps the session's token for a new one ("rotation"), so a token works only once.
+ * If a used token comes back later, someone has a copy of it: the whole session ends ("reuse detection").
+ *
+ * <p>No MongoDB transaction: every step is one single-document operation, ordered so that a crash at any
+ * point leaves the user either still signed in or cleanly signed out.
+ */
+@Slf4j
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class RefreshTokenService {
 
-    private final RefreshTokenRepository refreshTokenRepository;
-    private final UserRepository userRepository;
-    private final MongoTemplate mongoTemplate;
+    private static final int TOKEN_BYTES = 32; // 256 random bits: impossible to guess
 
-    @Value("${jwt.refresh-token-expiration}")
-    private long refreshTokenExpiration;
+    private final RefreshTokenRepository tokens;
+    private final MongoTemplate mongo;
+    private final AuthProperties properties;
+    private final SecureRandom random = new SecureRandom();
 
-    private final SecureRandom secureRandom = new SecureRandom();
-
-    @Transactional
-    public String createRefreshToken(User user) {
-
-        String rawToken = generateSecureToken();
-
-        RefreshToken refreshToken = RefreshToken.builder()
-                .userId(user.getId())
-                .tokenHash(hashToken(rawToken))
-                .expiresAt(getExpirationTime())
-                .revoked(false)
-                .revokedAt(null)
-                .replacedByTokenHash(null)
-                .build();
-
-        refreshTokenRepository.save(refreshToken);
-
-        return rawToken;
+    /** A refresh token as the client receives it, exactly once. We keep only its hash. */
+    public record IssuedRefreshToken(String value, Instant expiresAt) {
     }
 
-    @Transactional
-    public RotatedRefreshToken rotateRefreshToken(String rawToken) {
-
-        String tokenHash = hashToken(rawToken);
-        LocalDateTime now = LocalDateTime.now();
-
-        RefreshToken existingToken =
-                refreshTokenRepository.findByTokenHash(tokenHash)
-                        .orElseThrow(() ->
-                                new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "Invalid refresh token")
-                        );
-
-        if (existingToken.isRevoked()
-                || existingToken.getRevokedAt() != null) {
-
-            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "Refresh token has already been revoked");
-        }
-
-        if (!existingToken.getExpiresAt().isAfter(now)) {
-
-            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "Refresh token has expired");
-        }
-
-        User user = userRepository
-                .findByIdAndDeletedFalse(existingToken.getUserId())
-                .orElseThrow(() ->
-                        new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "User account not found")
-                );
-
-        if (!user.isActive()) {
-            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "User account is disabled");
-        }
-
-        String newRawToken = generateSecureToken();
-        String newTokenHash = hashToken(newRawToken);
-
-        /*
-         * Atomic conditional update:
-         * Only one concurrent request can revoke this token successfully.
-         */
-        Query query = new Query(
-                Criteria.where("token_hash").is(tokenHash)
-                        .and("revoked").is(false)
-                        .and("revoked_at").is(null)
-                        .and("expires_at").gt(now)
-        );
-
-        Update update = new Update()
-                .set("revoked", true)
-                .set("revoked_at", now)
-                .set("replaced_by_token_hash", newTokenHash);
-
-        RefreshToken revokedToken = mongoTemplate.findAndModify(
-                query,
-                update,
-                FindAndModifyOptions.options().returnNew(true),
-                RefreshToken.class
-        );
-
-        if (revokedToken == null) {
-            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN, "Refresh token is invalid, expired or already used");
-        }
-
-        RefreshToken replacement = RefreshToken.builder()
-                .userId(user.getId())
-                .tokenHash(newTokenHash)
-                .expiresAt(getExpirationTime())
-                .revoked(false)
-                .revokedAt(null)
-                .replacedByTokenHash(null)
-                .build();
-
-        refreshTokenRepository.save(replacement);
-
-        return new RotatedRefreshToken(
-                user,
-                newRawToken
-        );
+    /** The result of a refresh: whose session it is, and the token that replaces the old one. */
+    public record Rotation(String userId, IssuedRefreshToken nextToken) {
     }
 
-    @Transactional
-    public void revokeRefreshToken(String rawToken) {
-
-        String tokenHash = hashToken(rawToken);
-        LocalDateTime now = LocalDateTime.now();
-
-        Query query = new Query(
-                Criteria.where("token_hash").is(tokenHash)
-                        .and("revoked").is(false)
-                        .and("revoked_at").is(null)
-        );
-
-        Update update = new Update()
-                .set("revoked", true)
-                .set("revoked_at", now);
-
-        mongoTemplate.updateFirst(
-                query,
-                update,
-                RefreshToken.class
-        );
+    public IssuedRefreshToken startSession(String userId) {
+        String value = newTokenValue();
+        AuthProperties.RefreshTokenSettings settings = properties.refreshToken();
+        RefreshToken token = tokens.insert(RefreshToken.startSession(
+                userId, Hashing.sha256Hex(value), Instant.now(), settings.ttl(), settings.sessionMaxLifetime()));
+        return new IssuedRefreshToken(value, token.getExpiresAt());
     }
 
-    private LocalDateTime getExpirationTime() {
-        return LocalDateTime.now().plusNanos(
-                refreshTokenExpiration * 1_000_000L
-        );
-    }
+    /** @throws BusinessException {@code INVALID_REFRESH_TOKEN} if the token can't be used (any reason) */
+    public Rotation rotate(String tokenValue) {
+        Instant now = Instant.now();
+        RefreshToken current = findCurrentToken(tokenValue, now);
 
-    private String generateSecureToken() {
+        // 1. Save the next token first. If we crash right after this line, the old token still works.
+        String nextValue = newTokenValue();
+        RefreshToken next = tokens.insert(current.next(Hashing.sha256Hex(nextValue), now, properties.refreshToken().ttl()));
 
-        byte[] randomBytes = new byte[32];
-        secureRandom.nextBytes(randomBytes);
-
-        return Base64.getUrlEncoder()
-                .withoutPadding()
-                .encodeToString(randomBytes);
-    }
-
-    private String hashToken(String rawToken) {
-
-        try {
-            MessageDigest digest =
-                    MessageDigest.getInstance("SHA-256");
-
-            byte[] hash = digest.digest(
-                    rawToken.getBytes(StandardCharsets.UTF_8)
-            );
-
-            return Base64.getEncoder()
-                    .encodeToString(hash);
-
-        } catch (NoSuchAlgorithmException exception) {
-
-            throw new IllegalStateException(
-                    "SHA-256 is not available",
-                    exception
-            );
+        // 2. Mark the current token used, unless another request already did: one atomic update.
+        if (!markUsed(current, now)) {
+            tokens.delete(next); // this request lost the race: undo step 1
+            tokens.findById(current.getId()).filter(RefreshToken::isUsed).ifPresent(used -> reactToReuse(used, now));
+            throw sessionEnded();
         }
+        return new Rotation(current.getUserId(), new IssuedRefreshToken(nextValue, next.getExpiresAt()));
+    }
+
+    /** Logout: ends the session this token belongs to. Unknown or already-ended tokens are ignored. */
+    public void endSession(String tokenValue) {
+        findByValue(tokenValue).ifPresent(token -> revokeSession(token.getSessionId(), Instant.now()));
+    }
+
+    /** "Sign out everywhere": ends every session of the user. */
+    public void endAllSessions(String userId) {
+        revokeActive(Criteria.where("user_id").is(userId), Instant.now());
+    }
+
+    private RefreshToken findCurrentToken(String tokenValue, Instant now) {
+        RefreshToken token = findByValue(tokenValue).orElseThrow(this::sessionEnded);
+        if (token.isRevoked() || token.isExpired(now)) {
+            throw sessionEnded();
+        }
+        if (token.isUsed()) {
+            reactToReuse(token, now);
+            throw sessionEnded();
+        }
+        return token;
+    }
+
+    /**
+     * A used token came back. Seconds after its use, it is a second tab refreshing at the same moment:
+     * refuse only this request. Later than that, it can only be a copy: end the whole session (D7).
+     */
+    private void reactToReuse(RefreshToken token, Instant now) {
+        boolean secondTab = token.getUsedAt().plus(properties.refreshToken().reuseGracePeriod()).isAfter(now);
+        if (!secondTab) {
+            log.warn("A used refresh token was presented again; ending session {}", token.getSessionId());
+            revokeSession(token.getSessionId(), now);
+        }
+    }
+
+    /** Sets {@code used_at} only if nobody else has: of two parallel refreshes, exactly one wins. */
+    private boolean markUsed(RefreshToken token, Instant now) {
+        Query stillCurrent = Query.query(Criteria.where("_id").is(token.getId())
+                .and("used_at").is(null)
+                .and("revoked_at").is(null));
+        return mongo.updateFirst(stillCurrent, new Update().set("used_at", now), RefreshToken.class)
+                .getModifiedCount() == 1;
+    }
+
+    private void revokeSession(String sessionId, Instant now) {
+        revokeActive(Criteria.where("session_id").is(sessionId), now);
+    }
+
+    private void revokeActive(Criteria which, Instant now) {
+        Query active = Query.query(which.and("revoked_at").is(null));
+        mongo.updateMulti(active, new Update().set("revoked_at", now), RefreshToken.class);
+    }
+
+    private Optional<RefreshToken> findByValue(String tokenValue) {
+        if (tokenValue == null || tokenValue.isBlank()) {
+            return Optional.empty();
+        }
+        return tokens.findByTokenHash(Hashing.sha256Hex(tokenValue));
+    }
+
+    private String newTokenValue() {
+        byte[] bytes = new byte[TOKEN_BYTES];
+        random.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** One answer for every failure: the client only needs to know "sign in again". */
+    private BusinessException sessionEnded() {
+        return new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
     }
 }

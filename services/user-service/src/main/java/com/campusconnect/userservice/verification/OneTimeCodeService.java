@@ -2,6 +2,7 @@ package com.campusconnect.userservice.verification;
 
 import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.common.error.ErrorCode;
+import com.campusconnect.userservice.common.text.Hashing;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -11,7 +12,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.List;
@@ -118,7 +118,7 @@ public class OneTimeCodeService {
 
     /** Hashed, so email addresses never appear in Redis key names (or in Redis monitoring tools). */
     private static String sentCounterKey(String email) {
-        return "otp:sent:" + sha256(email);
+        return "otp:sent:" + Hashing.sha256Hex(email);
     }
 
     // --- Hashing ----------------------------------------------------------------------------------
@@ -131,15 +131,6 @@ public class OneTimeCodeService {
             return HexFormat.of().formatHex(digest);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("HmacSHA256 is not available", e);
-        }
-    }
-
-    private static String sha256(String value) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
         }
     }
 

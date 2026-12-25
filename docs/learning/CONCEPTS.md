@@ -32,3 +32,12 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | Fail-fast configuration | Validate settings at startup so a missing secret stops the service immediately. | `@Validated` properties records | "Where should configuration errors surface?" |
 | Health check scope | Health should reflect "can I serve requests", not every optional dependency. | `management.health.mail.enabled: false` | "What belongs in a readiness probe?" |
 | Idempotent startup work | Seeding that is safe to run repeatedly and concurrently. | `ReferenceDataSeeder` (upsert + setOnInsert) | "How do you seed data with several instances?" |
+| Asymmetric signing (RS256) | Private key signs, public key checks: checkers can't forge. | F02 D3 — `SigningKeys`, `AccessTokenIssuer` | "Why RS256 over HS256 in microservices?" |
+| JWKS + `kid` | Public keys published as JSON; the token names its key, so keys can rotate. | `/.well-known/jwks.json`, `JwksController` | "How do you rotate JWT signing keys without logging users out?" |
+| Resource server | Each service checks tokens itself, with no call to the issuer per request. | `SecurityConfig.oauth2ResourceServer` | "How does service B trust a token issued by service A?" |
+| Refresh token rotation + reuse detection | Every refresh swaps the token; a used token coming back ends the session. | F02 D7 — `RefreshTokenService.rotate` | "How do you detect a stolen refresh token?" |
+| Optimistic, ordered writes instead of a transaction | Single-document atomic updates in a crash-safe order. | F02 D6 — insert next, then conditional `used_at` | "When don't you need a database transaction?" |
+| TTL index | MongoDB deletes documents after a date field passes. | `RefreshToken.expiresAt` | "How do you expire data automatically in MongoDB?" |
+| HttpOnly cookie vs localStorage | JavaScript can't read an HttpOnly cookie, so XSS can't steal it. | F02 D9 — `cc_refresh` | "Where should a SPA keep its tokens?" |
+| Brute-force limit, count before check | Count the attempt atomically before checking, so parallel guesses can't race past. | `count-login-attempt.lua` | "How do you rate-limit login across several instances?" |
+| User enumeration / timing | Same answer and same work for unknown and known accounts. | `AuthService.login` (dummy BCrypt hash) | "How can a login form leak which emails exist?" |

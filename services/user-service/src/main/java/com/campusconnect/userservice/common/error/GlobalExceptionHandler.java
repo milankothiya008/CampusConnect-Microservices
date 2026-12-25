@@ -7,7 +7,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -82,16 +81,10 @@ public class GlobalExceptionHandler {
 
     // --- Security ---------------------------------------------------------------------------------
 
-    /** 401: a protected endpoint was called without a valid token. */
-    @ExceptionHandler(InsufficientAuthenticationException.class)
+    /** 401: no access token, or one that is invalid or expired. The client should refresh, or sign in again. */
+    @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ApiErrorResponse> handleNotSignedIn(HttpServletRequest request) {
         return respond(ErrorCode.UNAUTHENTICATED, request);
-    }
-
-    /** 401: login failed. Never says whether the email or the password was the wrong one. */
-    @ExceptionHandler(AuthenticationException.class)
-    ResponseEntity<ApiErrorResponse> handleFailedLogin(HttpServletRequest request) {
-        return respond(ErrorCode.INVALID_CREDENTIALS, request);
     }
 
     /** 403: we know who you are, but your role doesn't allow this. */

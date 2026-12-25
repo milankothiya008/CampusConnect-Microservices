@@ -485,7 +485,7 @@ Note on `PHONE_ALREADY_IN_USE`: it reveals that *some* account uses that number.
 **Run it locally** (no Atlas, no Gmail needed):
 ```
 cd services/user-service
-cp .env.example .env              # then fill in REDIS_PASSWORD, JWT_SECRET, OTP_HMAC_SECRET
+cp .env.example .env              # then fill in REDIS_PASSWORD, JWT_PRIVATE_KEY, OTP_HMAC_SECRET
 docker compose up -d              # MongoDB (replica set, port 27018), Redis, Mailpit
 # config server, in a second terminal:
 cd infrastructure/config-server && SPRING_PROFILES_ACTIVE=native mvn spring-boot:run

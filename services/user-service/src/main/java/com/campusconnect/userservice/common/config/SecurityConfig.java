@@ -1,62 +1,78 @@
 package com.campusconnect.userservice.common.config;
 
-import com.campusconnect.userservice.auth.jwt.JwtAuthenticationFilter;
-import com.campusconnect.userservice.auth.jwt.JwtService;
 import com.campusconnect.userservice.common.error.SecurityErrorHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+
+import java.util.Arrays;
 
 @Configuration
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    /** Endpoints a visitor must reach before having an account or a token. */
+    /** Endpoints a visitor must reach without a (valid) access token. */
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/auth/register",
             "/api/v1/auth/verify-email",
             "/api/v1/auth/resend-verification",
             "/api/v1/auth/login",
-            "/api/v1/auth/refresh",
+            "/api/v1/auth/refresh",       // the access token has usually expired by then
+            "/api/v1/auth/logout",        // must work even with an expired access token
+            "/.well-known/jwks.json",     // our public keys, for other services
             "/actuator/health",
             "/actuator/health/**"
     };
 
-    private final JwtService jwtService;
     private final SecurityErrorHandler securityErrorHandler;
-
-    @Bean
-    AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
-        return configuration.getAuthenticationManager();
-    }
+    private final JwtAuthenticationConverter jwtAuthenticationConverter;
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        RequestMatcher publicEndpoints = new OrRequestMatcher(Arrays.stream(PUBLIC_ENDPOINTS)
+                .<RequestMatcher>map(PathPatternRequestMatcher::pathPattern)
+                .toList());
         http
-                // No server-side sessions: every request carries its own proof (a JWT, or the registration
-                // cookie whose data lives in Redis). Any instance can serve any request (F01 decision D16).
+                // No server-side sessions: every request carries its own proof, so any instance can serve it (F01 D16).
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // CSRF protection is for browser sessions authenticated by cookies; this API uses
-                // bearer tokens, and the one cookie it sets (registration) proves nothing without the emailed code.
+                // CSRF = another website making the browser send our cookies. Every endpoint that reads or changes
+                // user data needs a bearer token, which a browser never adds by itself. The cookie-only endpoints
+                // (/refresh, /logout) give another site nothing: it can't read the answer (F02 D9).
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(publicEndpoints).permitAll()
                         .anyRequest().authenticated())
-                .exceptionHandling(errors -> errors
+                // Spring Security's standard resource server checks "Authorization: Bearer <JWT>" on every
+                // request, with the JwtDecoder from auth.accesstoken.AccessTokenConfig (F02 D2).
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                        .bearerTokenResolver(ignoreTokensOn(publicEndpoints))
                         .authenticationEntryPoint(securityErrorHandler)
                         .accessDeniedHandler(securityErrorHandler))
-                // Created here instead of as a bean: a Filter bean would also be registered by Spring Boot
-                // in the normal servlet chain, and the filter would run outside Spring Security as well.
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(securityErrorHandler)
+                        .accessDeniedHandler(securityErrorHandler));
         return http.build();
+    }
+
+    /**
+     * Public endpoints ignore the Authorization header. Otherwise an expired token that the client sends
+     * out of habit would make even {@code /refresh} answer 401, the one call meant to fix that.
+     */
+    private static BearerTokenResolver ignoreTokensOn(RequestMatcher publicEndpoints) {
+        DefaultBearerTokenResolver standard = new DefaultBearerTokenResolver();
+        return request -> publicEndpoints.matches(request) ? null : standard.resolve(request);
     }
 }

@@ -35,10 +35,6 @@ management:
     mail:
       enabled: false
 
-jwt:
-  access-token-expiration: 900000     # 15 minutes, in ms
-  refresh-token-expiration: 604800000 # 7 days, in ms
-
 app:
   mail:
     # With Gmail, set MAIL_FROM to the Gmail address (Gmail replaces any other sender with it anyway).
@@ -63,6 +59,25 @@ app:
     resend-cooldown: 60s
     max-codes-per-hour: 5
     # hmac-secret: from the config server, i.e. the OTP_HMAC_SECRET environment variable
+
+  auth:
+    access-token:
+      issuer: urn:campusconnect:user-service
+      audience: campusconnect-api
+      ttl: 15m
+      # signing-key (id and private-key) and previous-keys: from the config server, i.e. the
+      # JWT_KEY_ID and JWT_PRIVATE_KEY environment variables
+    refresh-token:
+      ttl: 7d                     # a session unused for 7 days ends
+      session-max-lifetime: 30d   # every session ends 30 days after login
+      reuse-grace-period: 10s
+      cookie:
+        path: /api/v1/auth
+        secure: false
+        same-site: Lax
+    login-attempts:
+      max-attempts: 5
+      window: 15m
 
   registration:
     pending-ttl: 30m

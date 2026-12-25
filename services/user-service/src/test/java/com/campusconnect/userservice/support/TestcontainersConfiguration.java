@@ -16,7 +16,7 @@ import org.testcontainers.mongodb.MongoDBContainer;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
-    /** A replica set, like MongoDB Atlas: the login code uses transactions, which need one. */
+    /** A replica set, the same as MongoDB Atlas, so tests run against what production runs. */
     @Bean
     @ServiceConnection
     MongoDBContainer mongoContainer() {

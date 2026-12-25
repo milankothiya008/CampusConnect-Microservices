@@ -44,13 +44,6 @@ class RegistrationCookie {
     }
 
     private ResponseCookie build(String value, Duration maxAge) {
-        RegistrationProperties.Cookie settings = properties.cookie();
-        return ResponseCookie.from(NAME, value)
-                .httpOnly(true)
-                .secure(settings.secure())
-                .sameSite(settings.sameSite())
-                .path(settings.path())
-                .maxAge(maxAge)
-                .build();
+        return properties.cookie().build(NAME, value, maxAge);
     }
 }

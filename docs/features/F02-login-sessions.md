@@ -1,0 +1,143 @@
+# F02 — Login & sessions (user-service)
+
+> Status: **IMPLEMENTED** on branch `feature/F02-login-sessions`, 2026-12-25.
+> SRS: login and logout (the requirement ids will be added when the SRS is updated).
+
+## Think first
+1. A JWT can't be "deleted". How do you sign someone out, or block a stolen token?
+2. event-service must check our tokens. With HS256 it needs our secret. What is wrong with that?
+3. A thief copies a refresh token. Both the thief and the user use it. How can the server notice?
+4. Two browser tabs refresh at the same moment with the same token. Is that theft?
+5. Attackers try 1,000 passwords for one account, 100 at a time in parallel. What stops them?
+
+Compare with D3, D5, D7 and D8.
+
+---
+
+## 1. Scope
+Login, access token, refresh, logout, logout everywhere, brute-force limit. Password reset is F03.
+
+## 2. What was wrong (verified in the old code)
+| Problem | Effect |
+|---|---|
+| HS256 with one shared secret | Every service that checks tokens could also **create** them. |
+| No `iss`/`aud`, no `kid` | A token for another system could be accepted; keys can't be rotated. |
+| Hand-written JWT filter, 7 of 9 `JwtService` methods unused | Our own security code instead of Spring's tested one. |
+| Rotation without reuse detection; `replacedByTokenHash` never read | A stolen refresh token works until it expires. |
+| Refresh token in the JSON body | Readable by page JavaScript: one XSS bug steals a 7-day session. |
+| No limit on wrong passwords | Unlimited guessing. |
+| `@Transactional` + a Mongo transaction manager for single-document writes | Needs a replica set, adds cost, and isn't needed (D6). |
+| No TTL index, `LocalDateTime` | Old tokens pile up forever; times depend on the server's time zone. |
+| 0 tests for refresh and logout | — |
+
+## 3. HLD
+```
+             login (email + password)
+ Browser ─────────────────────────────▶ user-service ── signs with PRIVATE key
+    ▲   ◀── access token (body, 15 min)        │
+    │   ◀── cc_refresh cookie (HttpOnly, 7 d)  │ GET /.well-known/jwks.json (PUBLIC keys)
+    │                                          ▼
+    └── Authorization: Bearer … ──▶ any service: checks signature, iss, aud, exp itself
+```
+user-service is the only **issuer**. Every service (user-service included) is a **resource server**: it checks tokens on its own, with no call to user-service per request. That is what keeps them independent and stateless.
+
+## 4. Decisions
+
+### D1 — Spring Authorization Server, Keycloak, or our own login?
+- **Options:** Keycloak (a separate identity server) · Spring Authorization Server (full OAuth2/OIDC) · our own login endpoint that issues standard JWTs.
+- **Choice:** our own login, with **standard tokens** (JWT, RS256, JWKS).
+- **Why:** one first-party frontend, email + password only; OAuth2 flows (redirects, clients, consent) solve problems we don't have. The token format is the standard one, so moving to Keycloak later changes only the issuer, not the other services.
+- **Trade-off:** we maintain the login code (≈ 10 small classes, all tested).
+
+### D2 — Checking tokens: Spring's resource server
+`spring-boot-starter-security-oauth2-resource-server` replaces jjwt and our filter. Every service uses the same few lines (`SecurityConfig`), and the checks are Spring's tested code, not ours.
+
+### D3 — RS256 instead of HS256
+- **HS256:** one secret signs *and* checks. Every service that checks could forge tokens.
+- **RS256:** the private key signs (only user-service has it); the public key checks (anyone may have it, published at `/.well-known/jwks.json`, RFC 7517).
+- **Trade-off:** RSA signing is slower than HMAC (≈ 1 ms). That's irrelevant at one signature per login or refresh.
+
+### D4 — Key id (`kid`) and rotation
+Every token says which key signed it (`kid`). To rotate: new key with a new id; the old public key goes to `previous-keys` for 15 minutes (the longest a token lives), then is removed. Nobody gets signed out.
+
+### D5 — Access token: short and minimal
+15 minutes. Claims: `iss`, `aud`, `sub` (user id), `role`, `jti`, `iat`, `exp`. **No email or name:** a JWT is only base64, so anyone holding it can read it.
+A JWT can't be revoked, so its short life *is* the revocation: logout ends the session, and the last access token dies within 15 minutes.
+
+### D6 — Refresh token: opaque, hashed, in MongoDB, no transaction
+- 256 random bits, not a JWT: it means nothing outside our database. We store only its SHA-256 hash.
+- **Session** = all tokens since one login (`session_id`). Idle timeout 7 days, absolute timeout 30 days.
+- TTL index on `expires_at`: MongoDB deletes expired tokens by itself.
+- **No transaction:** each step is one single-document write, in a safe order: (1) insert the next token, (2) mark the current one used **only if it is still unused** (atomic). A crash after (1) leaves the user signed in; losing at (2) deletes the next token.
+
+### D7 — Rotation with reuse detection
+Each refresh swaps the token. A used token that comes back means someone has a copy, so **the whole session ends** for thief and user alike, and the user signs in again.
+**Grace period 10 s:** two tabs refreshing at the same moment would otherwise look like theft. Within 10 s the late request just gets 401 and the session goes on.
+
+### D8 — Brute force: 5 attempts per email per 15 min, in Redis
+One Lua script counts **before** the password is checked, so parallel guesses can't slip through (tested: 12 parallel → exactly 5 checked). It counts any email string, so it doesn't reveal which accounts exist. Success resets the count. Per-IP limits belong to the gateway (F07).
+Same answer and same time for "no account", "wrong password", "disabled": an unknown email still runs one BCrypt check.
+
+### D9 — Refresh token in an HttpOnly cookie
+`cc_refresh`: `HttpOnly` (no JavaScript access), `Path=/api/v1/auth` (not sent with other calls), `Secure` and `SameSite` configurable (production: `Secure; SameSite=None`, because frontend and API are different sites).
+**CSRF:** every data endpoint needs the bearer header, which browsers never add by themselves. A cross-site call to `/refresh` or `/logout` gains the attacker nothing: they can't read the answer.
+
+## 5. LLD
+```
+auth/
+├── AuthController        login · refresh · logout · logout-all (HTTP only)
+├── AuthService           orchestrates; password check; upgrades old hashes
+├── AuthProperties        app.auth.* (validated at startup)
+├── LoginAttemptLimiter   Redis + redis/count-login-attempt.lua
+├── RefreshCookie         builds / clears cc_refresh
+├── dto/                  LoginRequest, AuthResponse
+├── accesstoken/
+│   ├── RsaKeys           reads PEM/base64 keys, ≥ 2048 bits
+│   ├── SigningKeys       current key pair + previous public keys (JWK set)
+│   ├── AccessTokenConfig JwtEncoder, JwtDecoder (RS256, iss, aud), role → ROLE_ converter
+│   ├── AccessTokenIssuer the only place that decides a token's claims
+│   └── JwksController    GET /.well-known/jwks.json
+└── refreshtoken/
+    ├── RefreshToken      document; Instant times; TTL index
+    ├── RefreshTokenRepository
+    └── RefreshTokenService  start · rotate · end session · end all sessions
+common/web/CookieSettings   shared by cc_reg and cc_refresh
+common/text/Hashing         SHA-256 hex
+```
+Removed: `JwtService`, `JwtProperties`, `JwtAuthenticationFilter`, `CustomUserDetailsService`, `RotatedRefreshToken`, `RefreshTokenRequest`, `LogoutRequest`, `MongoTransactionConfig`, the `AuthenticationManager` bean, jjwt.
+
+**MongoDB `refresh_tokens`:** `token_hash` (unique), `user_id`, `session_id` (indexed), `created_at`, `expires_at` (TTL), `session_expires_at`, `used_at`, `revoked_at`.
+**Redis:** `login:attempts:<sha256(email)>`, expires with the window.
+
+## 6. API contract
+| Endpoint | Auth | Success |
+|---|---|---|
+| `POST /api/v1/auth/login` `{email, password}` | — | 200 `data: {accessToken, tokenType, expiresInSeconds, user}` + `Set-Cookie: cc_refresh` |
+| `POST /api/v1/auth/refresh` (no body) | cookie | 200, same body + new cookie |
+| `POST /api/v1/auth/logout` | cookie | 204, cookie cleared; also 204 if already signed out |
+| `POST /api/v1/auth/logout-all` | bearer | 204, every session of the user ends |
+| `GET /.well-known/jwks.json` | — | 200, RFC 7517 JSON (our only response without the envelope) |
+
+| Error code | HTTP | When |
+|---|---|---|
+| `INVALID_CREDENTIALS` | 401 | wrong email, password, or disabled account |
+| `TOO_MANY_LOGIN_ATTEMPTS` | 429 | more than 5 attempts in 15 min; `Retry-After` header |
+| `INVALID_REFRESH_TOKEN` | 401 | no cookie, unknown, used, expired, revoked, or account disabled |
+| `UNAUTHENTICATED` | 401 | missing, forged, expired or foreign access token; `WWW-Authenticate: Bearer` |
+
+## 7. Tests (17 new, all against real MongoDB and Redis)
+- **AuthFlowTest (11):** login and cookie attributes · token header and claims · same answer for wrong password / unknown email / disabled · rotation · refresh ignores an expired bearer · logout (idempotent) · logout-all · JWKS has no private parts · forged, wrong-audience and expired tokens rejected · hash-only storage and TTL index · old password hash upgraded.
+- **AuthBreakItTest (6):** 6th attempt refused even with the right password · success resets the count · 12 parallel guesses → exactly 5 checked · stolen token after the grace period ends the session · 8 parallel refreshes → exactly 1 winner and the session goes on · disabled account can't refresh.
+- `support/Parallel`: the "same moment" helper, now shared with the registration race tests.
+
+## 8. Configuration
+- `application.yaml`: issuer, audience, lifetimes, limits.
+- Config repo `user-service.yml`: `JWT_KEY_ID`, `JWT_PRIVATE_KEY`, `REFRESH_COOKIE_SECURE`, `REFRESH_COOKIE_SAME_SITE`.
+- `.env.example` shows how to generate a key. The test key in `application-test.yaml` is used nowhere else.
+- `iss` is a URN, not a URL: read it with `jwt.getClaimAsString("iss")`; `jwt.getIssuer()` expects a URL and throws.
+
+## 9. Review checklist
+- [ ] D3: why the private key never leaves user-service.
+- [ ] D6: the order "insert next, then mark used", and why no transaction is needed.
+- [ ] D7: reuse detection and the grace period.
+- [ ] D9: why the refresh token isn't in the body.

@@ -21,7 +21,7 @@ public enum ErrorCode {
 
     // 401: who are you? / 403: not allowed / 404, 405, 415: no such endpoint, method or body format
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid email or password."),
-    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Your session has expired. Please sign in again."),
+    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Your session has ended. Please sign in again."),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Please sign in."),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "You are not allowed to do this."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "User not found."),
@@ -36,6 +36,7 @@ public enum ErrorCode {
     // 429: slow down
     RESEND_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "Please wait before requesting another code."),
     CODE_LIMIT_REACHED(HttpStatus.TOO_MANY_REQUESTS, "Too many codes were requested for this email. Try again later."),
+    TOO_MANY_LOGIN_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many sign-in attempts. Please try again later."),
 
     // 500: our fault; details go to the log, never to the client
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong on our side. Please try again.");

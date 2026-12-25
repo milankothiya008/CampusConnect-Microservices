@@ -34,6 +34,16 @@ public record ApiErrorResponse(
         Instant timestamp
 ) {
 
+    /**
+     * Runs on every construction, including {@code new ApiErrorResponse(...)} called directly,
+     * so an error response that says {@code "success": true} can't exist. Build one with {@link #of}.
+     */
+    public ApiErrorResponse {
+        if (success) {
+            throw new IllegalArgumentException("An error response must have success = false");
+        }
+    }
+
     public static ApiErrorResponse of(ErrorCode errorCode, String message, Map<String, Object> details, String path) {
         return new ApiErrorResponse(false, errorCode.name(), message, details, path, Instant.now());
     }

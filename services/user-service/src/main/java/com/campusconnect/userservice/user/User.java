@@ -63,6 +63,9 @@ public class User extends SoftDeleteEntity {
     @Field("email_verified_at")
     private Instant emailVerifiedAt;
 
+    /** {@code null} in accounts created before themes existed; shown as SYSTEM (see UserMapper). */
+    private Theme theme;
+
     /** Creates the account of someone who has just proved they own {@code email}. */
     public static User register(String email, UniversityIdentity identity, String name,
                                 String passwordHash, PhoneNumber phone) {
@@ -77,6 +80,7 @@ public class User extends SoftDeleteEntity {
         user.active = true;
         user.emailPreference = true;
         user.emailVerifiedAt = Instant.now();
+        user.theme = Theme.SYSTEM;
         return user;
     }
 
@@ -92,11 +96,15 @@ public class User extends SoftDeleteEntity {
         user.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
         user.active = true;
         user.emailPreference = true;
+        user.theme = Theme.SYSTEM;
         return user;
     }
 
-    /** Changes the fields a user may edit; a {@code null} argument means "leave unchanged". */
-    public void updateProfile(String name, PhoneNumber phone, Boolean emailPreference) {
+    /**
+     * Changes the fields a user may edit; a {@code null} argument means "leave unchanged".
+     * So the phone can be changed but never removed (SRS R1.8): an empty one is refused by validation.
+     */
+    public void updateProfile(String name, PhoneNumber phone, Boolean emailPreference, Theme theme) {
         if (name != null) {
             this.name = name;
         }
@@ -105,6 +113,9 @@ public class User extends SoftDeleteEntity {
         }
         if (emailPreference != null) {
             this.emailPreference = emailPreference;
+        }
+        if (theme != null) {
+            this.theme = theme;
         }
     }
 }

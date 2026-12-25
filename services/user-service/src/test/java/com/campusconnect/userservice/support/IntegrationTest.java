@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestcontainersConfiguration.class, RecordingMailer.Config.class})
+@Import({TestcontainersConfiguration.class, RecordingMailer.Config.class, RecordingImageStorage.Config.class})
 public abstract class IntegrationTest {
 
     @Autowired
@@ -32,6 +32,9 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected RecordingMailer mailer;
+
+    @Autowired
+    protected RecordingImageStorage imageStorage;
 
     @Autowired
     protected StringRedisTemplate redis;
@@ -52,5 +55,6 @@ public abstract class IntegrationTest {
         mongo.remove(new Query(), "refresh_tokens");
         mongo.remove(new Query(), "audit_events");
         mailer.clear();
+        imageStorage.clear();
     }
 }

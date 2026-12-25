@@ -18,6 +18,7 @@ public enum ErrorCode {
     DEPARTMENT_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Your department is not open for registration."),
     BATCH_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "Your batch is not open for registration."),
     VERIFICATION_FAILED(HttpStatus.BAD_REQUEST, "The code is wrong or has expired."),
+    INVALID_UPLOAD(HttpStatus.BAD_REQUEST, "This upload could not be confirmed. Please upload the photo again."),
     INVALID_PARAMETER(HttpStatus.BAD_REQUEST, "A query parameter or a value in the URL is missing or invalid."),
     RESET_SESSION_EXPIRED(HttpStatus.BAD_REQUEST, "Your password reset has expired. Please request a new code."),
     INVALID_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "Your current password is wrong."),
@@ -49,6 +50,7 @@ public enum ErrorCode {
     TOO_MANY_LOGIN_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "Too many sign-in attempts. Please try again later."),
 
     // 500: our fault; details go to the log, never to the client
+    MEDIA_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "Photo uploads are not available right now."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong on our side. Please try again.");
 
     private final HttpStatus status;

@@ -16,11 +16,20 @@ public final class Hashing {
      * in Redis key names (so no address appears in Redis tools).
      */
     public static String sha256Hex(String value) {
+        return hex("SHA-256", value);
+    }
+
+    /** SHA-1 as 40 hex characters. Only for Cloudinary signatures, which require it; never for passwords or tokens. */
+    public static String sha1Hex(String value) {
+        return hex("SHA-1", value);
+    }
+
+    private static String hex(String algorithm, String value) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            byte[] digest = MessageDigest.getInstance(algorithm).digest(value.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
+            throw new IllegalStateException(algorithm + " is not available", e);
         }
     }
 }

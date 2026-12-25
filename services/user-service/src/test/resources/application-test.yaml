@@ -7,6 +7,10 @@ spring:
     host: localhost # never contacted: tests replace the mailer with RecordingMailer
 
 app:
+  cloudinary: # TEST ONLY: no such account; tests never call Cloudinary (RecordingImageStorage)
+    cloud-name: test-cloud
+    api-key: "111111111111111"
+    api-secret: test-cloudinary-secret
   admin:
     initial-password: test-admin-password-1 # TEST ONLY
   verification:

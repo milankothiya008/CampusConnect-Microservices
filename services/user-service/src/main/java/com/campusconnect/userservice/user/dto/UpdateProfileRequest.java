@@ -1,5 +1,6 @@
 package com.campusconnect.userservice.user.dto;
 
+import com.campusconnect.userservice.user.Theme;
 import com.campusconnect.userservice.user.ValidPhoneNumber;
 import jakarta.validation.constraints.Size;
 
@@ -11,7 +12,10 @@ public record UpdateProfileRequest(
         @ValidPhoneNumber
         String phone,
 
-        Boolean emailPreference
+        Boolean emailPreference,
+
+        /* LIGHT, DARK or SYSTEM; anything else is refused as a malformed request. */
+        Theme theme
 ) {
 
     public UpdateProfileRequest {

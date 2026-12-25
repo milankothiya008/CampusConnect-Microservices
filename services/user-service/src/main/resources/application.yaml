@@ -54,6 +54,9 @@ app:
       - { code: CH, name: Chemical Engineering }
       - { code: CL, name: Civil Engineering }
 
+  # cloudinary (cloud-name, api-key, api-secret): from the config server, i.e. the CLOUDINARY_*
+  # environment variables. Optional: without it only profile photo uploads are unavailable.
+
   admin:
     name: CampusConnect Admin
     # initial-password: from the config server, i.e. the ADMIN_INITIAL_PASSWORD environment variable.

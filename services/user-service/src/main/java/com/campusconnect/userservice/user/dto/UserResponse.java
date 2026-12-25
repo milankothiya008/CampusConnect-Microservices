@@ -1,6 +1,7 @@
 package com.campusconnect.userservice.user.dto;
 
 import com.campusconnect.userservice.user.Role;
+import com.campusconnect.userservice.user.Theme;
 
 public record UserResponse(
         String id,
@@ -12,6 +13,7 @@ public record UserResponse(
         String avatarUrl,
         String phone,
         boolean active,
-        boolean emailPreference
+        boolean emailPreference,
+        Theme theme
 ) {
 }

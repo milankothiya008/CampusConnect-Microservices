@@ -80,7 +80,14 @@ Department and batch come from the email address, which never changes, so they c
   - The key lives 16 minutes (token lifetime + 60 s clock tolerance), then Redis deletes it by itself, so the list stays tiny.
 - **Still stateless:** the list is in Redis, so every instance sees it at once.
 - **Cost:** one Redis lookup per request (well under 1 ms). If Redis is down, requests with a token fail. Login already needs Redis anyway.
-- **Other services** will run the same check against the same Redis keys (read-only), as a shared validator, when they're built.
+- **Plan for F07 (API gateway): check sign-out once, at the gateway.**
+  - **Gateway:** checks the JWT (signature, `exp`, `iss`, `aud`) and looks up `auth:ended-session:<sid>` once per incoming request, with the reactive Redis client. An ended session gets 401 in our error format.
+  - **Other services:** check only signature, `exp`, `iss` and `aud`, locally (JWT settings only, no Redis). One request through 3 services then costs 1 Redis lookup, not 3.
+  - **user-service:** keeps writing ended sessions (`EndedSessions.addAll`). Its own `sid` check stays for direct calls in local development; turn it off once only the gateway can reach the service.
+  - **Safety rules:**
+    1. Services must be reachable only through the gateway: private network, no public ports, a NetworkPolicy in Kubernetes.
+    2. Services still verify the signature themselves, and never trust a header such as `X-User-Id`. A call that skips the gateway then gains at most the last ≤15 minutes of a signed-out token.
+  - **Later, if traffic grows** (about 20,000+ requests per second): the gateway keeps a local copy of the list, updated by Redis Pub/Sub, so no Redis call is needed per request.
 
 ### D6 — Refresh token: opaque, hashed, in MongoDB, no transaction
 - 256 random bits, not a JWT: it means nothing outside our database. We store only its SHA-256 hash.

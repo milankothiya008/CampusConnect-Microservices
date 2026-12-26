@@ -64,7 +64,7 @@ You then *know* why the design exists, instead of just trusting it.
 | Phase | Features |
 |---|---|
 | user-service | F01 Registration · F02 Login & sessions · F03 Password reset · F04 Departments & batches (admin) · F05 Profile & people search |
-| Infrastructure | F06 Eureka discovery · F07 API gateway · F08 docker-compose for everything |
+| Infrastructure | F06 Eureka discovery · F07 API gateway (includes the sign-out check, see F02 D10) · F08 docker-compose for everything |
 | Messaging | F09 Broker + outbox + first event (UserRegistered) |
 | notification-service | F10 Email queue · F11 In-app notifications · F12 Push & preferences |
 | club-service | Club requests → clubs & roles → recruitment → elections → stories & announcements |

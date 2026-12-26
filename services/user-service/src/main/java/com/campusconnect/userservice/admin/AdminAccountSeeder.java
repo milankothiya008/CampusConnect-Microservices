@@ -5,6 +5,8 @@ import com.campusconnect.userservice.audit.AuditLog;
 import com.campusconnect.userservice.audit.AuditTargetType;
 import com.campusconnect.userservice.common.text.Emails;
 import com.campusconnect.userservice.university.UniversityProperties;
+import com.campusconnect.userservice.user.Role;
+import com.campusconnect.userservice.user.Theme;
 import com.campusconnect.userservice.user.User;
 import com.campusconnect.userservice.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +48,7 @@ public class AdminAccountSeeder implements ApplicationRunner {
                     + MIN_PASSWORD_LENGTH + "-" + MAX_PASSWORD_LENGTH + " characters");
         }
 
-        User account = User.createAdmin(email, admin.name(), passwordEncoder.encode(password));
+        User account = newAdminAccount(email, password);
         try {
             account = users.insert(account);
         } catch (DuplicateKeyException createdByAnotherInstance) {
@@ -54,5 +56,17 @@ public class AdminAccountSeeder implements ApplicationRunner {
         }
         auditLog.record(AuditLog.SYSTEM, AuditAction.ADMIN_ACCOUNT_CREATED, AuditTargetType.USER, account.getId());
         log.info("Admin account {} created. Change its password after the first sign-in.", email);
+    }
+
+    private User newAdminAccount(String email, String password) {
+        User account = new User();
+        account.setEmail(email);
+        account.setName(admin.name());
+        account.setPasswordHash(passwordEncoder.encode(password));
+        account.setRole(Role.ADMIN);
+        account.setActive(true);
+        account.setEmailPreference(true);
+        account.setTheme(Theme.SYSTEM);
+        return account;
     }
 }

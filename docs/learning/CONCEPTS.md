@@ -23,7 +23,7 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | Strangler Fig migration | Replace a legacy system piece by piece behind a router. | F01 D11, D12 | "How would you migrate a monolith to microservices?" |
 | API versioning | `/api/v1/...` so the contract can evolve. | F01 D12 | "How do you version REST APIs?" |
 | Package-by-feature | Group code by business capability, not by layer. | F01 D13 | "How do you structure a Spring Boot service?" |
-| Rich vs anemic domain model | Objects that protect their own invariants vs bags of setters. | F01 D14 — `User.register` | "What is an anemic domain model?" |
+| Rich vs anemic domain model | Objects that protect their own invariants vs bags of setters. | F01 D14 — we chose plain documents + logic in services | "What is an anemic domain model?" |
 | Testcontainers | Integration tests against real databases in Docker. | F01 tests | "How do you test code that uses MongoDB/Redis?" |
 | Stateless service | No request depends on memory of a previous one; shared state lives in Redis or the database. | F01 D16 | "What makes a service horizontally scalable?" |
 | Defence in depth | Two independent protections, so one bug isn't enough to break the guarantee. | F01 §11: Lua single-use code + unique index | "Why have a unique index if the code already checks?" |

@@ -49,7 +49,8 @@ class ProfileTest extends AccountTestSupport {
         User loadedForTheEdit = users.findById(student.getId()).orElseThrow();
         setActive(student, false);
 
-        loadedForTheEdit.updateProfile("Asha P", null, null, Theme.DARK);
+        loadedForTheEdit.setName("Asha P");
+        loadedForTheEdit.setTheme(Theme.DARK);
         users.saveProfile(loadedForTheEdit.getId(), loadedForTheEdit.getName(), loadedForTheEdit.getPhone(),
                 loadedForTheEdit.isEmailPreference(), loadedForTheEdit.getTheme());
 

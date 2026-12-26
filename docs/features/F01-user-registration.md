@@ -266,6 +266,7 @@ Both GitHub repos are **public** (checked: GitHub API returns 200 without login)
 - **Today:** `userMapper.toEntity(request)` followed by many `setXxx()` calls. Any code can create a user in an invalid state.
 - **Choice:** a static factory `User.register(identity, name, passwordHash, phone)` that only creates users with every required field.
 - **Why:** the object **protects its own invariants** (e.g. a student must have a batch; a faculty member has none). This is the difference between an *anemic* and a *rich* domain model.
+- **Changed on 2026-12-26:** documents (`User`, `RefreshToken`, `Batch`, `Department`) are now **plain data** with getters and setters. All logic lives in the services: `RegistrationService.createUser`, `AdminAccountSeeder.newAdminAccount`, `UserService.applyProfileChanges`, `RefreshTokenService.firstTokenOfSession` / `nextTokenOfSession`. **Why:** one place to read the rules of a flow, and simpler classes to learn from. **Trade-off:** any code can now set fields, so services must set every required field themselves.
 
 ### D15 — Password hashing
 - `DelegatingPasswordEncoder` (stores `{bcrypt}$2a$...`) instead of a bare `BCryptPasswordEncoder`.
@@ -313,7 +314,7 @@ com.campusconnect.userservice
 │   ├── Batch, BatchRepository
 │   └── DepartmentBatchSeeder                            idempotent upsert of depts, batches, admin
 ├── user
-│   ├── User                                           rich entity with User.register(...) (D14)
+│   ├── User                                           MongoDB document: plain data (D14)
 │   ├── Role (enum)                                    STUDENT, FACULTY, ADMIN (D2)
 │   ├── PhoneNumber                                    value object (D5)
 │   ├── UserController, UserService                    GET / PATCH /users/me
@@ -433,7 +434,7 @@ Note on `PHONE_ALREADY_IN_USE`: it reveals that *some* account uses that number.
 ---
 
 ## 7. Tests
-- **Unit (no Spring, fast):** `UniversityEmailPolicy` with a table of ~20 good and bad emails; `PhoneNumber`; `User.register` invariants; `RegistrationService` with mocked ports.
+- **Unit (no Spring, fast):** `UniversityEmailPolicy` with a table of ~20 good and bad emails; `PhoneNumber`; `RegistrationService.createUser` sets every required field; `RegistrationService` with mocked ports.
 - **Integration (Testcontainers — real MongoDB and Redis in Docker):** full register → verify → login-ready flow through HTTP; wrong code ×5 → locked; resend cooldown; the attacker's code doesn't verify the victim's attempt (D7); two parallel verifies create exactly one user (D8); a duplicate phone.
 - **Why Testcontainers instead of an embedded/in-memory database:** tests then run against the same MongoDB and Redis versions as production, including unique indexes and Lua scripts that embedded fakes don't support correctly.
 - Needs **Docker Desktop running** (it is installed, but the daemon was not running when I checked).

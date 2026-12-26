@@ -1,9 +1,8 @@
 package com.campusconnect.userservice.api;
 
+import com.campusconnect.userservice.support.TestUsers;
 import com.campusconnect.userservice.support.IntegrationTest;
 import com.campusconnect.userservice.university.email.UniversityIdentity;
-import com.campusconnect.userservice.user.PhoneNumber;
-import com.campusconnect.userservice.user.User;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,8 +33,8 @@ class ApiContractTest extends IntegrationTest {
 
     @BeforeEach
     void createStudent() {
-        users.insert(User.register(EMAIL, UniversityIdentity.student("CE", "24"), "Asha Patel",
-                passwordEncoder.encode(PASSWORD), PhoneNumber.of("9876543210")));
+        users.insert(TestUsers.verifiedUser(EMAIL, UniversityIdentity.student("CE", "24"), "Asha Patel",
+                passwordEncoder.encode(PASSWORD), "9876543210"));
     }
 
     @Test

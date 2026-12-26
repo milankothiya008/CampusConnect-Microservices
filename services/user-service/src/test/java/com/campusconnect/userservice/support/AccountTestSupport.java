@@ -4,7 +4,6 @@ import com.campusconnect.userservice.admin.AdminAccountSeeder;
 import com.campusconnect.userservice.auth.RefreshCookie;
 import com.campusconnect.userservice.university.email.UniversityEmailPolicy;
 import com.campusconnect.userservice.university.email.UniversityIdentity;
-import com.campusconnect.userservice.user.PhoneNumber;
 import com.campusconnect.userservice.user.User;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
@@ -56,7 +55,7 @@ public abstract class AccountTestSupport extends IntegrationTest {
 
     protected User createAccount(String email, String phone, String name) {
         UniversityIdentity identity = emailPolicy.identify(email).orElseThrow();
-        return users.insert(User.register(email, identity, name, passwordEncoder.encode(PASSWORD), PhoneNumber.of(phone)));
+        return users.insert(TestUsers.verifiedUser(email, identity, name, passwordEncoder.encode(PASSWORD), phone));
     }
 
     protected User createAdmin() {

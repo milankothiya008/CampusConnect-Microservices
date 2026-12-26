@@ -1,19 +1,18 @@
 package com.campusconnect.userservice.auth.refreshtoken;
 
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
-import java.time.Duration;
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 @Document("refresh_tokens")
 public class RefreshToken {
 
@@ -47,41 +46,4 @@ public class RefreshToken {
 
     @Field("revoked_at")
     private Instant revokedAt;
-
-    static RefreshToken startSession(String userId, String tokenHash, Instant now, Duration ttl, Duration maxLifetime) {
-        RefreshToken token = new RefreshToken();
-        token.userId = userId;
-        token.sessionId = UUID.randomUUID().toString();
-        token.sessionExpiresAt = now.plus(maxLifetime);
-        token.setHashAndExpiry(tokenHash, now, ttl);
-        return token;
-    }
-
-    RefreshToken nextInSession(String tokenHash, Instant now, Duration ttl) {
-        RefreshToken next = new RefreshToken();
-        next.userId = userId;
-        next.sessionId = sessionId;
-        next.sessionExpiresAt = sessionExpiresAt;
-        next.setHashAndExpiry(tokenHash, now, ttl);
-        return next;
-    }
-
-    boolean isUsed() {
-        return usedAt != null;
-    }
-
-    boolean isRevoked() {
-        return revokedAt != null;
-    }
-
-    boolean isExpired(Instant now) {
-        return !expiresAt.isAfter(now);
-    }
-
-    private void setHashAndExpiry(String tokenHash, Instant now, Duration ttl) {
-        this.tokenHash = tokenHash;
-        this.createdAt = now;
-        Instant idleExpiry = now.plus(ttl);
-        this.expiresAt = idleExpiry.isBefore(sessionExpiresAt) ? idleExpiry : sessionExpiresAt;
-    }
 }

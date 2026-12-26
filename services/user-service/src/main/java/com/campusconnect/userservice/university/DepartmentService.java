@@ -35,14 +35,17 @@ public class DepartmentService {
     }
 
     public DepartmentResponse create(CreateDepartmentRequest request) {
-        Department department = Department.create(request.code(), request.name());
+        Department department = new Department();
+        department.setCode(request.code());
+        department.setName(request.name());
+        department.setActive(true);
         try {
             department = departments.insert(department);
         } catch (DuplicateKeyException codeTaken) {
             throw new BusinessException(ErrorCode.DEPARTMENT_ALREADY_EXISTS);
         }
         auditLog.recordChange(currentUser.getCurrentUserId(), AuditAction.DEPARTMENT_CREATED,
-                AuditTargetType.DEPARTMENT, department.getCode(), null, department.describeForAudit());
+                AuditTargetType.DEPARTMENT, department.getCode(), null, describeForAudit(department));
         return mapper.toResponse(department);
     }
 
@@ -52,11 +55,16 @@ public class DepartmentService {
             throw new BusinessException(ErrorCode.DEPARTMENT_NOT_FOUND);
         }
 
-        String before = department.describeForAudit();
-        department.update(request.name(), request.active());
+        String before = describeForAudit(department);
+        if (request.name() != null) {
+            department.setName(request.name());
+        }
+        if (request.active() != null) {
+            department.setActive(request.active());
+        }
         department = departments.save(department);
 
-        String after = department.describeForAudit();
+        String after = describeForAudit(department);
         if (!after.equals(before)) {
             auditLog.recordChange(currentUser.getCurrentUserId(), AuditAction.DEPARTMENT_UPDATED,
                     AuditTargetType.DEPARTMENT, department.getCode(), before, after);
@@ -70,5 +78,12 @@ public class DepartmentService {
             responses.add(mapper.toResponse(department));
         }
         return responses;
+    }
+
+    private static String describeForAudit(Department department) {
+        if (department.isActive()) {
+            return department.getName() + ", active";
+        }
+        return department.getName() + ", inactive";
     }
 }

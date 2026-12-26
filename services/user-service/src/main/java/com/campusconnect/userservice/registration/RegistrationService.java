@@ -11,6 +11,7 @@ import com.campusconnect.userservice.university.DepartmentBatchChecker;
 import com.campusconnect.userservice.university.email.UniversityEmailPolicy;
 import com.campusconnect.userservice.university.email.UniversityIdentity;
 import com.campusconnect.userservice.user.PhoneNumber;
+import com.campusconnect.userservice.user.Theme;
 import com.campusconnect.userservice.user.User;
 import com.campusconnect.userservice.user.UserMapper;
 import com.campusconnect.userservice.user.UserRepository;
@@ -25,6 +26,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -131,8 +133,18 @@ public class RegistrationService {
     }
 
     private User createUser(PendingRegistration pending) {
-        User user = User.register(pending.email(), pending.identity(), pending.name(),
-                pending.passwordHash(), new PhoneNumber(pending.phone()));
+        User user = new User();
+        user.setEmail(pending.email());
+        user.setName(pending.name());
+        user.setPasswordHash(pending.passwordHash());
+        user.setPhone(pending.phone());
+        user.setRole(pending.identity().role());
+        user.setDepartmentCode(pending.identity().departmentCode());
+        user.setBatchCode(pending.identity().batchCode());
+        user.setActive(true);
+        user.setEmailPreference(true);
+        user.setEmailVerifiedAt(Instant.now());
+        user.setTheme(Theme.SYSTEM);
         try {
             return users.insert(user);
         } catch (DuplicateKeyException e) {

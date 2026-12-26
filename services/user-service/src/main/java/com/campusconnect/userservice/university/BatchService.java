@@ -39,14 +39,17 @@ public class BatchService {
             label = "Batch 20" + request.code();
         }
 
-        Batch batch = Batch.create(request.code(), label);
+        Batch batch = new Batch();
+        batch.setCode(request.code());
+        batch.setLabel(label);
+        batch.setActive(true);
         try {
             batch = batches.insert(batch);
         } catch (DuplicateKeyException codeTaken) {
             throw new BusinessException(ErrorCode.BATCH_ALREADY_EXISTS);
         }
         auditLog.recordChange(currentUser.getCurrentUserId(), AuditAction.BATCH_CREATED,
-                AuditTargetType.BATCH, batch.getCode(), null, batch.describeForAudit());
+                AuditTargetType.BATCH, batch.getCode(), null, describeForAudit(batch));
         return mapper.toResponse(batch);
     }
 
@@ -56,11 +59,16 @@ public class BatchService {
             throw new BusinessException(ErrorCode.BATCH_NOT_FOUND);
         }
 
-        String before = batch.describeForAudit();
-        batch.update(request.label(), request.active());
+        String before = describeForAudit(batch);
+        if (request.label() != null) {
+            batch.setLabel(request.label());
+        }
+        if (request.active() != null) {
+            batch.setActive(request.active());
+        }
         batch = batches.save(batch);
 
-        String after = batch.describeForAudit();
+        String after = describeForAudit(batch);
         if (!after.equals(before)) {
             auditLog.recordChange(currentUser.getCurrentUserId(), AuditAction.BATCH_UPDATED,
                     AuditTargetType.BATCH, batch.getCode(), before, after);
@@ -74,5 +82,12 @@ public class BatchService {
             responses.add(mapper.toResponse(batch));
         }
         return responses;
+    }
+
+    private static String describeForAudit(Batch batch) {
+        if (batch.isActive()) {
+            return batch.getLabel() + ", active";
+        }
+        return batch.getLabel() + ", inactive";
     }
 }

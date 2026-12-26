@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -28,9 +29,7 @@ public class RefreshTokenService {
 
     public IssuedRefreshToken startSession(String userId) {
         String value = SecureTokens.generate();
-        AuthProperties.RefreshTokenSettings settings = properties.refreshToken();
-        RefreshToken token = tokens.insert(RefreshToken.startSession(
-                userId, Hashing.sha256Hex(value), Instant.now(), settings.ttl(), settings.sessionMaxLifetime()));
+        RefreshToken token = tokens.insert(firstTokenOfSession(userId, value, Instant.now()));
         return new IssuedRefreshToken(value, token.getSessionId(), token.getExpiresAt());
     }
 
@@ -39,12 +38,12 @@ public class RefreshTokenService {
         RefreshToken current = findCurrentToken(tokenValue, now);
 
         String nextValue = SecureTokens.generate();
-        RefreshToken next = tokens.insert(current.nextInSession(Hashing.sha256Hex(nextValue), now, properties.refreshToken().ttl()));
+        RefreshToken next = tokens.insert(nextTokenOfSession(current, nextValue, now));
 
         if (!markUsed(current, now)) {
             tokens.delete(next);
             RefreshToken latest = tokens.findById(current.getId()).orElse(null);
-            if (latest != null && latest.isUsed()) {
+            if (latest != null && isUsed(latest)) {
                 endSessionOfReusedToken(latest, now);
             }
             throw invalidRefreshToken();
@@ -67,14 +66,55 @@ public class RefreshTokenService {
 
     private RefreshToken findCurrentToken(String tokenValue, Instant now) {
         RefreshToken token = findByTokenValue(tokenValue);
-        if (token == null || token.isRevoked() || token.isExpired(now)) {
+        if (token == null || isRevoked(token) || isExpired(token, now)) {
             throw invalidRefreshToken();
         }
-        if (token.isUsed()) {
+        if (isUsed(token)) {
             endSessionOfReusedToken(token, now);
             throw invalidRefreshToken();
         }
         return token;
+    }
+
+    private RefreshToken firstTokenOfSession(String userId, String tokenValue, Instant now) {
+        RefreshToken token = new RefreshToken();
+        token.setUserId(userId);
+        token.setSessionId(UUID.randomUUID().toString());
+        token.setSessionExpiresAt(now.plus(properties.refreshToken().sessionMaxLifetime()));
+        setHashAndExpiry(token, tokenValue, now);
+        return token;
+    }
+
+    private RefreshToken nextTokenOfSession(RefreshToken current, String tokenValue, Instant now) {
+        RefreshToken next = new RefreshToken();
+        next.setUserId(current.getUserId());
+        next.setSessionId(current.getSessionId());
+        next.setSessionExpiresAt(current.getSessionExpiresAt());
+        setHashAndExpiry(next, tokenValue, now);
+        return next;
+    }
+
+    private void setHashAndExpiry(RefreshToken token, String tokenValue, Instant now) {
+        token.setTokenHash(Hashing.sha256Hex(tokenValue));
+        token.setCreatedAt(now);
+        Instant idleExpiry = now.plus(properties.refreshToken().ttl());
+        if (idleExpiry.isBefore(token.getSessionExpiresAt())) {
+            token.setExpiresAt(idleExpiry);
+        } else {
+            token.setExpiresAt(token.getSessionExpiresAt());
+        }
+    }
+
+    private static boolean isUsed(RefreshToken token) {
+        return token.getUsedAt() != null;
+    }
+
+    private static boolean isRevoked(RefreshToken token) {
+        return token.getRevokedAt() != null;
+    }
+
+    private static boolean isExpired(RefreshToken token, Instant now) {
+        return !token.getExpiresAt().isAfter(now);
     }
 
     private void endSessionOfReusedToken(RefreshToken token, Instant now) {

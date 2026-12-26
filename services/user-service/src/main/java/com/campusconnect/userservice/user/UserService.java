@@ -22,14 +22,28 @@ public class UserService {
 
     public UserResponse updateMyProfile(UpdateProfileRequest request) {
         User user = currentUserService.getCurrentUser();
-        PhoneNumber phone = request.phone() == null ? null : PhoneNumber.of(request.phone());
-        user.updateProfile(request.name(), phone, request.emailPreference(), request.theme());
+        applyProfileChanges(user, request);
         try {
             userRepository.saveProfile(user.getId(), user.getName(), user.getPhone(), user.isEmailPreference(),
                     user.getTheme());
             return userMapper.toResponse(user);
         } catch (DuplicateKeyException phoneTaken) {
             throw new BusinessException(ErrorCode.PHONE_ALREADY_IN_USE);
+        }
+    }
+
+    private static void applyProfileChanges(User user, UpdateProfileRequest request) {
+        if (request.name() != null) {
+            user.setName(request.name());
+        }
+        if (request.phone() != null) {
+            user.setPhone(PhoneNumber.of(request.phone()).value());
+        }
+        if (request.emailPreference() != null) {
+            user.setEmailPreference(request.emailPreference());
+        }
+        if (request.theme() != null) {
+            user.setTheme(request.theme());
         }
     }
 }

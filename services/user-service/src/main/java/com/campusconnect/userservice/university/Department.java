@@ -1,16 +1,17 @@
 package com.campusconnect.userservice.university;
 
 import com.campusconnect.userservice.common.persistence.BaseEntity;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 @Document("departments")
 public class Department extends BaseEntity {
 
@@ -24,25 +25,4 @@ public class Department extends BaseEntity {
 
     @Field("is_active")
     private boolean active;
-
-    public static Department create(String code, String name) {
-        Department department = new Department();
-        department.code = code;
-        department.name = name;
-        department.active = true;
-        return department;
-    }
-
-    public void update(String name, Boolean active) {
-        if (name != null) {
-            this.name = name;
-        }
-        if (active != null) {
-            this.active = active;
-        }
-    }
-
-    public String describeForAudit() {
-        return name + (active ? ", active" : ", inactive");
-    }
 }

@@ -40,7 +40,7 @@ class CloudinarySignerTest {
         AvatarService avatars = new AvatarService(none, null, null, null, null);
 
         assertThat(none.isConfigured()).isFalse();
-        assertThatThrownBy(avatars::createUploadTicket)
+        assertThatThrownBy(() -> avatars.createUploadTicket())
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.MEDIA_NOT_CONFIGURED));
         assertThat(new CloudinaryProperties("c", "k", "s3cr3t").toString()).doesNotContain("s3cr3t");

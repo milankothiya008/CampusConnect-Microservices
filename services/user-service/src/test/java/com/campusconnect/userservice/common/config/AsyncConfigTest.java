@@ -35,7 +35,7 @@ class AsyncConfigTest {
 
     @Test
     void fullQueueIsLoggedAsFull(CapturedOutput log) {
-        Runnable slowEmail = this::waitForRelease;
+        Runnable slowEmail = () -> waitForRelease();
         for (int i = 0; i < 4 + 100; i++) {
             mailPool.execute(slowEmail); // fills all 4 threads and the 100 queue places
         }

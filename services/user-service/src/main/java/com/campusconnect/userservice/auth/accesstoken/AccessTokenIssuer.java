@@ -25,7 +25,7 @@ import java.util.List;
  * role STUDENT / FACULTY / ADMIN        what the user may do (authorization)
  * department CE, IT...                  for department rules, e.g. "this drive is for CE only"
  * batch 24, 25... (students only)       for batch rules, e.g. "final-year students only"
- * sid  the session (one login)         sign-out ends the session, and its tokens stop working (F02 D10)
+ * sid  the session (one login)         the gateway refuses tokens of ended sessions (F02 D10)
  * iat, exp                              issued at, expires at (15 minutes later)
  * </pre>
  * No email or name: a JWT is only base64, readable by anyone who holds it, so it carries no personal data.

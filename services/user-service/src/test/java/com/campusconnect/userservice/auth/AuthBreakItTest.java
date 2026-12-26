@@ -89,12 +89,14 @@ class AuthBreakItTest extends AccountTestSupport {
         List<Object> outcomes = Parallel.callAtTheSameMoment(8, () -> authService.refresh(cookie.getValue()));
 
         assertThat(Parallel.successes(outcomes)).isEqualTo(1);
-        assertThat(outcomes).filteredOn(outcome -> outcome instanceof ErrorCode)
-                .containsOnly(ErrorCode.INVALID_REFRESH_TOKEN);
+        assertThat(Parallel.failures(outcomes)).containsOnly(ErrorCode.INVALID_REFRESH_TOKEN);
         // The losers were second tabs, not thieves: the winner's session goes on.
-        AuthService.SignedIn winner = outcomes.stream()
-                .filter(AuthService.SignedIn.class::isInstance).map(AuthService.SignedIn.class::cast)
-                .findFirst().orElseThrow();
+        AuthService.SignedIn winner = null;
+        for (Object outcome : outcomes) {
+            if (outcome instanceof AuthService.SignedIn signedIn) {
+                winner = signedIn;
+            }
+        }
         refresh(new Cookie(RefreshCookie.NAME, winner.refreshToken().value())).andExpect(status().isOk());
     }
 

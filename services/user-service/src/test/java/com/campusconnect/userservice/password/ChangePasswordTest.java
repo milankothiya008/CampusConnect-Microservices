@@ -33,7 +33,8 @@ class ChangePasswordTest extends AccountTestSupport {
 
         refresh(laptop.refreshCookie()).andExpect(status().isUnauthorized());
         refresh(phone.refreshCookie()).andExpect(status().isUnauthorized());
-        profile(laptop.accessToken()).andExpect(status().isUnauthorized()); // at once, not in 15 minutes
+        assertThat(sessionEnded(laptop.accessToken())).isTrue(); // the gateway refuses the other devices' tokens
+        assertThat(sessionEnded(renewed.accessToken())).isFalse();
         profile(renewed.accessToken()).andExpect(status().isOk());
         refresh(renewed.refreshCookie()).andExpect(status().isOk());
         login(EMAIL, PASSWORD).andExpect(status().isUnauthorized());

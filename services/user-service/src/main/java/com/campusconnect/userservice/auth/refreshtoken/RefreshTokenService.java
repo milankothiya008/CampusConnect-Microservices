@@ -127,7 +127,7 @@ public class RefreshTokenService {
     /**
      * Ends sessions completely:
      * 1. their refresh tokens are revoked, so no new access token can be made;
-     * 2. they are added to {@link EndedSessions}, so the access tokens already given out stop working too.
+     * 2. they are added to {@link EndedSessions}, so the gateway refuses the access tokens already given out.
      */
     private void endSessions(List<String> sessionIds) {
         if (sessionIds.isEmpty()) {

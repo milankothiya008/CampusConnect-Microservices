@@ -1,5 +1,6 @@
 package com.campusconnect.userservice.support;
 
+import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.common.error.BusinessException;
 
 import java.util.ArrayList;
@@ -49,6 +50,23 @@ public final class Parallel {
 
     /** How many calls returned normally. */
     public static long successes(List<Object> outcomes) {
-        return outcomes.stream().filter(outcome -> !(outcome instanceof Enum<?>)).count();
+        long count = 0;
+        for (Object outcome : outcomes) {
+            if (!(outcome instanceof ErrorCode)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** The error codes of the calls that failed. */
+    public static List<ErrorCode> failures(List<Object> outcomes) {
+        List<ErrorCode> errors = new ArrayList<>();
+        for (Object outcome : outcomes) {
+            if (outcome instanceof ErrorCode errorCode) {
+                errors.add(errorCode);
+            }
+        }
+        return errors;
     }
 }

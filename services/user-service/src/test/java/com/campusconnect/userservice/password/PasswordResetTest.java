@@ -44,7 +44,7 @@ class PasswordResetTest extends AccountTestSupport {
         login(EMAIL, PASSWORD).andExpect(status().isUnauthorized());
         login(EMAIL, NEW_PASSWORD).andExpect(status().isOk());
         refresh(before.refreshCookie()).andExpect(status().isUnauthorized()); // the old session ended
-        profile(before.accessToken()).andExpect(status().isUnauthorized());   // and its access token with it
+        assertThat(sessionEnded(before.accessToken())).isTrue();             // the gateway refuses its access token
         assertThat(auditActionsFor(student.getId())).containsExactly("PASSWORD_RESET");
     }
 
@@ -107,8 +107,7 @@ class PasswordResetTest extends AccountTestSupport {
         });
 
         assertThat(Parallel.successes(outcomes)).isEqualTo(1);
-        assertThat(outcomes).filteredOn(outcome -> outcome instanceof ErrorCode)
-                .containsOnly(ErrorCode.RESET_SESSION_EXPIRED);
+        assertThat(Parallel.failures(outcomes)).containsOnly(ErrorCode.RESET_SESSION_EXPIRED);
     }
 
     @Test

@@ -1,14 +1,12 @@
 package com.campusconnect.userservice.auth.accesstoken;
 
 import com.campusconnect.userservice.auth.AuthProperties;
-import com.campusconnect.userservice.auth.refreshtoken.EndedSessions;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
-import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
@@ -29,24 +27,22 @@ class AccessTokenConfig {
     }
 
     /**
-     * Checks every incoming token:
+     * Checks every incoming token with the public key, exactly like every other service will:
      * <ol>
      *   <li>the signature: RS256, by our public key (only RS256: a token can't choose "none" or another algorithm);</li>
      *   <li>{@code exp}: not expired (Spring's default check, with 60 seconds of tolerance for clocks);</li>
-     *   <li>{@code iss} and {@code aud}: made by us, for our API;</li>
-     *   <li>{@code sid}: its session hasn't ended. Sign-out stops a token at once, not when it expires (F02 D10).</li>
+     *   <li>{@code iss} and {@code aud}: made by us, for our API.</li>
      * </ol>
+     * Sign-out ({@code sid}) is not checked here: the API gateway checks it once for every request (F02 D10, F07).
      */
     @Bean
-    JwtDecoder jwtDecoder(TokenSigningKey key, AuthProperties properties, EndedSessions endedSessions) {
+    JwtDecoder jwtDecoder(TokenSigningKey key, AuthProperties properties) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(key.getPublicKey())
                 .signatureAlgorithm(SignatureAlgorithm.RS256)
                 .build();
         decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(
                 new JwtIssuerValidator(properties.accessToken().issuer()),
-                new JwtAudienceValidator(properties.accessToken().audience()),
-                new JwtClaimValidator<String>(AccessTokenIssuer.SESSION_CLAIM,
-                        sessionId -> sessionId != null && !endedSessions.contains(sessionId))));
+                new JwtAudienceValidator(properties.accessToken().audience())));
         return decoder;
     }
 

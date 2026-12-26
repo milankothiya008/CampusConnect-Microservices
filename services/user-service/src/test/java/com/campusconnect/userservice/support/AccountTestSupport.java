@@ -16,6 +16,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -44,6 +45,9 @@ public abstract class AccountTestSupport extends IntegrationTest {
     @Autowired
     private AdminAccountSeeder adminSeeder;
 
+    @Autowired
+    protected JwtDecoder jwtDecoder;
+
     /** A successful login: the access token and the refresh cookie. */
     public record Session(String accessToken, Cookie refreshCookie) {
     }
@@ -69,6 +73,15 @@ public abstract class AccountTestSupport extends IntegrationTest {
     protected String adminAccessToken() throws Exception {
         createAdmin();
         return signIn(ADMIN_EMAIL, ADMIN_PASSWORD).accessToken();
+    }
+
+    /**
+     * Whether this token's session is in the ended-sessions list, i.e. whether the API gateway will refuse it
+     * (F02 D10). user-service only writes the list; the gateway (F07) reads it.
+     */
+    protected boolean sessionEnded(String accessToken) {
+        String sessionId = jwtDecoder.decode(accessToken).getClaimAsString("sid");
+        return Boolean.TRUE.equals(redis.hasKey("auth:ended-session:" + sessionId));
     }
 
     protected void setActive(User user, boolean active) {

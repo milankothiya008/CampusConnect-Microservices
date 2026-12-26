@@ -1,5 +1,6 @@
 package com.campusconnect.userservice.registration;
 
+import org.springframework.test.web.servlet.MvcResult;
 import com.campusconnect.userservice.user.Role;
 import com.campusconnect.userservice.user.User;
 import jakarta.servlet.http.Cookie;
@@ -24,7 +25,7 @@ class RegistrationFlowTest extends RegistrationTestSupport {
 
     @Test
     void studentRegistersVerifiesAndCanSignIn() throws Exception {
-        var registered = register(STUDENT_EMAIL, "98765 43210", "STUDENT")
+        MvcResult registered = register(STUDENT_EMAIL, "98765 43210", "STUDENT")
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.codeExpiresInSeconds").value(600))
@@ -34,7 +35,7 @@ class RegistrationFlowTest extends RegistrationTestSupport {
         assertThat(cookie.isHttpOnly()).isTrue();
         assertThat(users.count()).as("no account before the email is verified").isZero();
 
-        var verified = verify(cookie, STUDENT_EMAIL, mailer.lastCodeFor(STUDENT_EMAIL))
+        MvcResult verified = verify(cookie, STUDENT_EMAIL, mailer.lastCodeFor(STUDENT_EMAIL))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("STUDENT"))
                 .andExpect(jsonPath("$.data.departmentCode").value("CE"))

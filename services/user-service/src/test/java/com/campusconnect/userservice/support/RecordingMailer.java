@@ -27,7 +27,8 @@ public class RecordingMailer implements VerificationCodeSender, ExistingAccountN
 
     @Override
     public void sendCode(String email, Purpose purpose, String code, Duration validFor) {
-        codesByEmail.computeIfAbsent(email, key -> new CopyOnWriteArrayList<>()).add(code);
+        codesByEmail.putIfAbsent(email, new CopyOnWriteArrayList<>());
+        codesByEmail.get(email).add(code);
     }
 
     @Override

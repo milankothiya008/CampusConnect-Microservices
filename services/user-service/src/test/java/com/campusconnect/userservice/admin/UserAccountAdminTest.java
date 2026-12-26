@@ -45,9 +45,10 @@ class UserAccountAdminTest extends AccountTestSupport {
                 .andExpect(jsonPath("$.message").value("Account deactivated."))
                 .andExpect(jsonPath("$.data.active").value(false));
 
-        profile(session.accessToken()) // unexpired, but its session has ended: refused at once
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.errorCode").value("UNAUTHENTICATED"));
+        assertThat(sessionEnded(session.accessToken())).isTrue(); // the gateway refuses the token at once
+        profile(session.accessToken())                           // and user-service refuses the account itself
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"));
         refresh(session.refreshCookie()).andExpect(status().isUnauthorized());
         login(EMAIL, PASSWORD) // the right password: the user is told why
                 .andExpect(status().isForbidden())

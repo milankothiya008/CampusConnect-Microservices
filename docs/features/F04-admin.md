@@ -51,9 +51,9 @@ Compare with D1–D4.
 1. Set `is_active=false`. From this moment login and refresh are refused.
 2. End every session (`endAllSessions`).
 3. Write an audit entry: actor, `active` → `inactive`.
-- Step 2 also puts every session in the ended-sessions list (F02 D10), so **every access token stops working at once** (401).
+- Step 2 also puts every session in the ended-sessions list (F02 D10), so the gateway refuses **every access token at once** (401).
 - Login with the **right** password then answers 403 `ACCOUNT_DISABLED` ("Contact the university admin"). A wrong password still gets `INVALID_CREDENTIALS`, so only the owner learns the account is deactivated.
-- Belt and braces: `CurrentUserService` also checks `is_active` on every request, in case a session was missed.
+- user-service itself also checks `is_active` on every request (`CurrentUserService`): 403 `ACCOUNT_DISABLED` at once, even without the gateway.
 - The admin can't be deactivated: nobody could manage the system any more.
 
 **D4 — Search.**

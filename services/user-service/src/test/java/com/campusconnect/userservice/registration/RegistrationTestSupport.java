@@ -1,5 +1,6 @@
 package com.campusconnect.userservice.registration;
 
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import com.campusconnect.userservice.support.IntegrationTest;
 import jakarta.servlet.http.Cookie;
 import org.springframework.http.MediaType;
@@ -29,7 +30,7 @@ abstract class RegistrationTestSupport extends IntegrationTest {
     }
 
     ResultActions verify(Cookie registrationCookie, String email, String code) throws Exception {
-        var request = post("/api/v1/auth/verify-email")
+        MockHttpServletRequestBuilder request = post("/api/v1/auth/verify-email")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email": "%s", "code": "%s"}

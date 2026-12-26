@@ -77,6 +77,11 @@ public class SecurityConfig {
      */
     private static BearerTokenResolver ignoreTokensOn(RequestMatcher publicEndpoints) {
         DefaultBearerTokenResolver standard = new DefaultBearerTokenResolver();
-        return request -> publicEndpoints.matches(request) ? null : standard.resolve(request);
+        return request -> {
+            if (publicEndpoints.matches(request)) {
+                return null; // as if no token was sent
+            }
+            return standard.resolve(request);
+        };
     }
 }

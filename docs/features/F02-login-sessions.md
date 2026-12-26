@@ -65,7 +65,7 @@ user-service is the only **issuer**. Every service (user-service included) is a 
 ### D5 — Access token: short and minimal
 15 minutes. Claims: `iss`, `aud`, `sub` (user id), `role`, `department`, `batch` (students only), `sid` (session id, D10), `iat`, `exp` (SRS R1.4). No `jti`: nothing needs a per-token id. **No email or name:** a JWT is only base64, so anyone holding it can read it.
 Department and batch come from the email address, which never changes, so they can't go out of date. Other services use them for rules like "this drive is for CE, batch 24" without calling user-service.
-**Every token is checked for:** RS256 signature by our public key, `exp`, `iss`, `aud`, and a `sid` whose session hasn't ended (D10).
+**Every service checks:** RS256 signature by the public key, `exp`, `iss`, `aud`. **The API gateway also checks** that the `sid` session hasn't ended (D10).
 
 ### D10 — Sign-out works at once (added 2026-12-26)
 - **Problem:** a JWT can't be deleted. Before, logout ended the refresh session, but the access token kept working for up to 15 minutes.
@@ -74,20 +74,22 @@ Department and batch come from the email address, which never changes, so they c
   - (b) A per-token denylist (`jti`).
   - (c) A per-session list: the token carries its session id (`sid`).
 - **Choice: (c).** Ending a session is what logout, logout-all, a password change or reset, deactivation and reuse detection all do. One list covers them all, per device.
-- **How:**
-  - `RefreshTokenService.endSessions` revokes the refresh tokens (MongoDB) **and** writes `auth:ended-session:<sid>` in Redis.
-  - The `JwtDecoder` refuses a token whose `sid` is in that list.
-  - The key lives 16 minutes (token lifetime + 60 s clock tolerance), then Redis deletes it by itself, so the list stays tiny.
-- **Still stateless:** the list is in Redis, so every instance sees it at once.
-- **Cost:** one Redis lookup per request (well under 1 ms). If Redis is down, requests with a token fail. Login already needs Redis anyway.
-- **Plan for F07 (API gateway): check sign-out once, at the gateway.**
-  - **Gateway:** checks the JWT (signature, `exp`, `iss`, `aud`) and looks up `auth:ended-session:<sid>` once per incoming request, with the reactive Redis client. An ended session gets 401 in our error format.
-  - **Other services:** check only signature, `exp`, `iss` and `aud`, locally (JWT settings only, no Redis). One request through 3 services then costs 1 Redis lookup, not 3.
-  - **user-service:** keeps writing ended sessions (`EndedSessions.addAll`). Its own `sid` check stays for direct calls in local development; turn it off once only the gateway can reach the service.
-  - **Safety rules:**
-    1. Services must be reachable only through the gateway: private network, no public ports, a NetworkPolicy in Kubernetes.
-    2. Services still verify the signature themselves, and never trust a header such as `X-User-Id`. A call that skips the gateway then gains at most the last ≤15 minutes of a signed-out token.
-  - **Later, if traffic grows** (about 20,000+ requests per second): the gateway keeps a local copy of the list, updated by Redis Pub/Sub, so no Redis call is needed per request.
+- **Who does what:**
+
+  | Part | Job |
+  |---|---|
+  | user-service | **Signs** tokens (private key) · **publishes** the public key (JWKS) · **writes** `auth:ended-session:<sid>` when a session ends (`EndedSessions.addAll`) |
+  | API gateway (F07) | Checks the JWT, then **reads** `auth:ended-session:<sid>` once per incoming request (reactive Redis client). An ended session gets 401 in our error format. |
+  | Every service, user-service too | Checks signature, `exp`, `iss`, `aud` with the public key, locally. No Redis. |
+
+  - The Redis key lives 16 minutes (token lifetime + 60 s clock tolerance), then Redis deletes it by itself, so the list stays tiny.
+  - One request through 3 services costs 1 Redis lookup, not 3.
+- **Still stateless:** the list is in Redis, so every gateway instance sees it at once.
+- **Until F07 is built:** a signed-out access token still works on direct calls for up to 15 minutes; refresh is refused at once. A deactivated account is refused at once anyway (`CurrentUserService`, 403).
+- **Safety rules:**
+  1. Services must be reachable only through the gateway: private network, no public ports, a NetworkPolicy in Kubernetes.
+  2. Services still verify the signature themselves, and never trust a header such as `X-User-Id`. A call that skips the gateway then gains at most the last ≤15 minutes of a signed-out token.
+- **Later, if traffic grows** (about 20,000+ requests per second): the gateway keeps a local copy of the list, updated by Redis Pub/Sub, so no Redis call is needed per request.
 
 ### D6 — Refresh token: opaque, hashed, in MongoDB, no transaction
 - 256 random bits, not a JWT: it means nothing outside our database. We store only its SHA-256 hash.
@@ -119,14 +121,14 @@ auth/
 ├── dto/                  LoginRequest, AuthResponse
 ├── accesstoken/
 │   ├── TokenSigningKey   reads the private key (PEM or base64, ≥ 2048 bits), calculates the public key
-│   ├── AccessTokenConfig JwtEncoder, JwtDecoder (RS256, exp, iss, aud, sid), role → ROLE_ converter
+│   ├── AccessTokenConfig JwtEncoder, JwtDecoder (RS256, exp, iss, aud), role → ROLE_ converter
 │   ├── AccessTokenIssuer the only place that decides a token's claims
 │   └── JwksController    GET /.well-known/jwks.json
 └── refreshtoken/
     ├── RefreshToken      document; Instant times; TTL index
     ├── RefreshTokenRepository
     ├── RefreshTokenService  start · rotate · end session · end all sessions
-    └── EndedSessions     Redis list of ended sessions, for D10
+    └── EndedSessions     writes the Redis list of ended sessions; the gateway reads it (D10)
 common/web/CookieSettings   shared by cc_reg and cc_refresh
 common/text/Hashing         SHA-256 hex
 ```
@@ -152,10 +154,10 @@ Removed: `JwtService`, `JwtProperties`, `JwtAuthenticationFilter`, `CustomUserDe
 | `UNAUTHENTICATED` | 401 | missing, forged, expired or foreign access token; `WWW-Authenticate: Bearer` |
 
 ## 7. Tests (24 new)
-- **AuthFlowTest (12, real MongoDB and Redis):** login and cookie attributes · token header and claims · same answer for wrong password / unknown email / disabled · rotation · refresh ignores an expired bearer · logout (idempotent) · logout-all · JWKS has no private parts · forged, wrong-audience and expired tokens rejected · hash-only storage and TTL index · old password hash upgraded · `iat` missing or in the future rejected, 5 minutes old accepted.
+- **AuthFlowTest (13, real MongoDB and Redis):** login and cookie attributes · token header and claims · same answer for wrong password and unknown email · only the right password reveals a deactivated account · rotation · refresh ignores an expired bearer · logout and logout-all end sessions · JWKS has no private parts · forged, unsigned, wrong-audience and expired tokens rejected · hash-only storage and TTL index · old password hash upgraded.
 - **AuthBreakItTest (6):** 6th attempt refused even with the right password · success resets the count · 12 parallel guesses → exactly 5 checked · stolen token after the grace period ends the session · 8 parallel refreshes → exactly 1 winner and the session goes on · disabled account can't refresh.
 - **TokenSigningKeyTest (5, no Spring):** public key calculated from the private key · PEM and base64 accepted · JWKS has the public half only · weak or broken key stops startup, without printing it · the private key never in `toString`.
-- *Since D10:* logout stops this device's access token at once and no other device's · logout-all and password change stop every other access token · a token without `sid` is refused · a deactivated user is told why only with the right password. Switching the `sid` check off makes 4 tests fail.
+- *Since D10:* logout lists this device's session as ended (16-minute TTL) and no other device's · logout-all, password change and reset, and deactivation list every session · a deactivated user is told why only with the right password.
 - `support/Parallel`: the "same moment" helper, now shared with the registration race tests.
 
 ## 8. Configuration

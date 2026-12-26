@@ -36,8 +36,9 @@ class ReferenceDataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        properties.departments().forEach(department ->
-                insertIfMissing(Department.class, department.code(), "name", department.name()));
+        for (UniversityProperties.DepartmentSeed department : properties.departments()) {
+            insertIfMissing(Department.class, department.code(), "name", department.name());
+        }
 
         // The last N admission years, e.g. 2021-2026 in 2026.
         int currentYear = Year.now().getValue();

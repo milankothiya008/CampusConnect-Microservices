@@ -1,5 +1,6 @@
 package com.campusconnect.userservice.registration;
 
+import java.util.ArrayList;
 import com.campusconnect.userservice.registration.dto.ResendVerificationRequest;
 import com.campusconnect.userservice.support.Parallel;
 import com.campusconnect.userservice.registration.dto.VerifyEmailRequest;
@@ -38,10 +39,12 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
      */
     @Test
     void emailAndPhoneAreUniqueInTheDatabase() {
-        List<String> uniqueIndexes = mongoTemplate.indexOps(User.class).getIndexInfo().stream()
-                .filter(IndexInfo::isUnique)
-                .map(IndexInfo::getName)
-                .toList();
+        List<String> uniqueIndexes = new ArrayList<>();
+        for (IndexInfo index : mongoTemplate.indexOps(User.class).getIndexInfo()) {
+            if (index.isUnique()) {
+                uniqueIndexes.add(index.getName());
+            }
+        }
         assertThat(uniqueIndexes).contains("email", "phone");
     }
 
@@ -101,7 +104,7 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
     @Test
     void parallelVerificationsCreateExactlyOneAccount() throws Exception {
         Cookie cookie = registerStudent(STUDENT_EMAIL, "9876543210");
-        var request = new VerifyEmailRequest(STUDENT_EMAIL, mailer.lastCodeFor(STUDENT_EMAIL));
+        VerifyEmailRequest request = new VerifyEmailRequest(STUDENT_EMAIL, mailer.lastCodeFor(STUDENT_EMAIL));
 
         long succeeded = Parallel.successes(Parallel.callAtTheSameMoment(8,
                 () -> registrationService.verify(cookie.getValue(), request)));

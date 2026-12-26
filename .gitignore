@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+*.local.postman_collection.json
 
 # Build output
 target/

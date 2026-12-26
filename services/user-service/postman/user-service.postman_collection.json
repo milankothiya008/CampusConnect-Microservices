@@ -108,9 +108,26 @@
             },
             "auth": {
               "type": "noauth"
-            }
+            },
+            "description": "Each send makes a new student email and phone, so the collection can run again and again."
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const letters = 'abcdefghijklmnopqrstuvwxyz';",
+                  "let program = '';",
+                  "for (let i = 0; i < 3; i++) {",
+                  "    program += letters[Math.floor(Math.random() * 26)];",
+                  "}",
+                  "const roll = String(Math.floor(Math.random() * 1000)).padStart(3, '0');",
+                  "pm.collectionVariables.set('studentEmail', '24ce' + program + roll + '@ddu.ac.in');",
+                  "pm.collectionVariables.set('studentPhone', '9' + String(Math.floor(Math.random() * 1e9)).padStart(9, '0'));"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -194,11 +211,23 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1000);"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const text = pm.response.json().Text;",
+                  "const email = pm.response.json();",
+                  "pm.test('email is for ' + pm.collectionVariables.get('studentEmail'),",
+                  "    () => pm.expect(email.To[0].Address).to.eql(pm.collectionVariables.get('studentEmail')));",
+                  "const text = email.Text;",
                   "const code = text.match(/\\b(\\d{6})\\b/)[1];",
                   "pm.collectionVariables.set('code', code);",
                   "pm.test('code saved: ' + code, () => pm.expect(code).to.have.length(6));"
@@ -250,6 +279,54 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.collectionVariables.set('userId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5 Register the same email again (202)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Someone Else\",\n  \"email\": \"{{studentEmail}}\",\n  \"phone\": \"{{studentPhone}}\",\n  \"password\": \"{{studentPassword}}\",\n  \"accountType\": \"STUDENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Same answer as for a new email, so nobody can find out which emails have accounts. The owner gets a 'you already have an account' email instead of a code."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 202', () => pm.response.to.have.status(202));"
                 ]
               }
             }
@@ -825,11 +902,23 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1000);"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const text = pm.response.json().Text;",
+                  "const email = pm.response.json();",
+                  "pm.test('email is for ' + pm.collectionVariables.get('studentEmail'),",
+                  "    () => pm.expect(email.To[0].Address).to.eql(pm.collectionVariables.get('studentEmail')));",
+                  "const text = email.Text;",
                   "const code = text.match(/\\b(\\d{6})\\b/)[1];",
                   "pm.collectionVariables.set('code', code);",
                   "pm.test('code saved: ' + code, () => pm.expect(code).to.have.length(6));"
@@ -1404,7 +1493,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                  "pm.test('201 created, or 409 when AI already exists', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
                 ]
               }
             }
@@ -1741,11 +1830,11 @@
     },
     {
       "key": "studentEmail",
-      "value": "24ceuog001@ddu.ac.in"
+      "value": ""
     },
     {
       "key": "studentPhone",
-      "value": "9876543210"
+      "value": ""
     },
     {
       "key": "studentPassword",

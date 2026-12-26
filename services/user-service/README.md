@@ -66,4 +66,4 @@ Design decisions: `docs/features/F01`–`F05`.
 
 ## Try it
 
-Postman collection: `postman/user-service.postman_collection.json`. Step-by-step guide with breakpoints: `docs/guides/user-service-postman-walkthrough.md`.
+Postman collection: `postman/user-service.postman_collection.json` (to run it locally, import the git-ignored `postman/user-service.local.postman_collection.json`, which already holds the admin password). Step-by-step guide with breakpoints: `docs/guides/user-service-postman-walkthrough.md`.

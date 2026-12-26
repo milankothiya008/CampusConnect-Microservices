@@ -16,9 +16,9 @@ On its first start the service creates `admin@ddu.ac.in`; its password is `ADMIN
 
 ## 2. Postman
 
-1. **Import** → `services/user-service/postman/user-service.postman_collection.json`.
-2. Collection → **Variables** → put the admin password in `adminPassword`, **Current value** only (it is never saved to the file).
-3. Run the folders **in order**. Scripts save `accessToken`, `code`, `userId` and `resetToken` for you.
+1. **Import** `services/user-service/postman/user-service.local.postman_collection.json`. It already holds the admin password and is git-ignored, like `.env`. The committed `user-service.postman_collection.json` is the same collection with `adminPassword` empty.
+2. Run the folders **in order**, one request at a time, or all at once with **Run collection** (40 requests, 41 checks). Scripts save `accessToken`, `code`, `userId` and `resetToken` for you.
+3. Every send of **1.1 Register** makes a new student email (like `24cekqz482@ddu.ac.in`: batch 24, department CE) and phone, so the collection can be run again and again.
 4. Cookies (`cc_reg`, `cc_refresh`) are kept by Postman automatically: click **Cookies** under the Send button to see them.
 
 ## 3. How every request travels
@@ -64,8 +64,9 @@ Postman
 |---|---|---|---|
 | 1.1 Register | 202 + `cc_reg` cookie | `registration/controller/RegistrationController.java:33` → `registration/service/RegistrationService.java:51` → `:110` (identifyByEmail) → `university/service/UniversityEmailPolicy.java:20` → `university/service/DepartmentBatchChecker.java:19` → `registration/repository/PendingRegistrationStore.java:21` → `verification/service/OneTimeCodeService.java:55` → `:63` → `common/ratelimit/RateLimiter.java:21` → `common/mail/SmtpMailer.java:32` → `registration/controller/RegistrationCookie.java:20` | the email decides role, department and batch (`24ceuog001` → STUDENT, CE, 24) · **nothing is in MongoDB yet**, only Redis `reg:pending:<id>` · the code is stored as an HMAC hash · `SmtpMailer` runs on a `mail-` thread (look at the Threads tab): the response doesn't wait for SMTP |
 | 1.2 Resend at once | 429 `RESEND_TOO_SOON` + `Retry-After` | `RegistrationController.java:53` → `RegistrationService.java:92` → `OneTimeCodeService.java:63` → `RateLimiter.java:21` (probe not consumed) → `GlobalExceptionHandler.java:30` | token bucket: 1 code per 60 s |
-| Read the newest code from Mailpit | 200, saves `{{code}}` | none (Mailpit) | or open http://localhost:8025 |
+| Read the newest code from Mailpit | 200, saves `{{code}}` | none (Mailpit) | waits 1 s for the email, then checks it is for `{{studentEmail}}` · or open http://localhost:8025 |
 | 1.4 Verify email | 200, the new user | `RegistrationController.java:43` → `RegistrationService.java:75` → `PendingRegistrationStore.java:26` → `OneTimeCodeService.java:78` → `RegistrationService.java:139` (createUser) | the browser's `cc_reg` cookie finds the pending registration · `verify-code.lua` compares and deletes the code in one step · only now the user is inserted into MongoDB |
+| 1.5 Register the same email again | 202, the same answer as 1.1 | `RegistrationService.java:57` → `common/mail/SmtpMailer.java:48` | nobody can find out which emails have accounts: the owner gets a "you already have an account" email instead of a code |
 
 Try also: verify with a wrong code → 400 `VERIFICATION_FAILED` with `attemptsLeft`; after 5 wrong codes the code is deleted.
 
@@ -150,7 +151,7 @@ Rate-limit keys (`otp:cooldown`, `otp:sent`, `login:attempts`) hold binary Bucke
 | Problem | Fix |
 |---|---|
 | 429 everywhere after testing | wait for `Retry-After`, or in redis-cli: `DEL login:attempts:<hash>` / `FLUSHDB` (wipes all Redis data) |
-| 409 `ACCOUNT_ALREADY_EXISTS` on 1.1 | change `studentEmail` (e.g. `24ceuog002@ddu.ac.in`) and `studentPhone`, or delete the user in Compass |
 | Code expired | codes live 10 min: send a new one (1.2 after 60 s) |
 | 401 on a protected request | the access token lives 15 min: run 2.3 Refresh |
+| 6.1 Admin login fails | you changed the admin password: put the new one in the collection variable `adminPassword` |
 | Startup fails: config server | start `ConfigServerApplication` with profile `native` first |

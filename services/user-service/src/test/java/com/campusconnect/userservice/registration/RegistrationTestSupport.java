@@ -1,7 +1,8 @@
 package com.campusconnect.userservice.registration;
 
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import com.campusconnect.userservice.registration.controller.RegistrationCookie;
 import com.campusconnect.userservice.support.IntegrationTest;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import jakarta.servlet.http.Cookie;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;

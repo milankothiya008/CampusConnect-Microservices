@@ -1,9 +1,10 @@
 package com.campusconnect.userservice.auth;
 
-import com.campusconnect.userservice.auth.refreshtoken.RefreshToken;
+import com.campusconnect.userservice.auth.controller.RefreshCookie;
+import com.campusconnect.userservice.auth.model.RefreshToken;
+import com.campusconnect.userservice.common.util.Hashing;
 import com.campusconnect.userservice.support.AccountTestSupport;
-import com.campusconnect.userservice.common.text.Hashing;
-import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.user.model.User;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

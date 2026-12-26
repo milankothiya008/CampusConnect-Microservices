@@ -1,9 +1,9 @@
 package com.campusconnect.userservice.support;
 
-import com.campusconnect.userservice.university.email.UniversityIdentity;
-import com.campusconnect.userservice.user.PhoneNumber;
-import com.campusconnect.userservice.user.Theme;
-import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.university.model.UniversityIdentity;
+import com.campusconnect.userservice.user.model.PhoneNumber;
+import com.campusconnect.userservice.user.model.Theme;
+import com.campusconnect.userservice.user.model.User;
 
 import java.time.Instant;
 

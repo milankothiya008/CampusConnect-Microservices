@@ -1,8 +1,9 @@
 package com.campusconnect.userservice.media;
 
-import com.campusconnect.userservice.common.text.Hashing;
+import com.campusconnect.userservice.common.util.Hashing;
+import com.campusconnect.userservice.media.service.CloudinarySigner;
 import com.campusconnect.userservice.support.AccountTestSupport;
-import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.user.model.User;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;

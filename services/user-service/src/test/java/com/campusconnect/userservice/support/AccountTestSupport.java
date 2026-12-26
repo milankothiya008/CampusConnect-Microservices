@@ -1,10 +1,10 @@
 package com.campusconnect.userservice.support;
 
-import com.campusconnect.userservice.admin.AdminAccountSeeder;
-import com.campusconnect.userservice.auth.RefreshCookie;
-import com.campusconnect.userservice.university.email.UniversityEmailPolicy;
-import com.campusconnect.userservice.university.email.UniversityIdentity;
-import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.admin.config.AdminAccountSeeder;
+import com.campusconnect.userservice.auth.controller.RefreshCookie;
+import com.campusconnect.userservice.university.model.UniversityIdentity;
+import com.campusconnect.userservice.university.service.UniversityEmailPolicy;
+import com.campusconnect.userservice.user.model.User;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import org.bson.Document;

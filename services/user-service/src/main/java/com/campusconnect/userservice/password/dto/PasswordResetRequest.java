@@ -1,6 +1,6 @@
 package com.campusconnect.userservice.password.dto;
 
-import com.campusconnect.userservice.common.text.Emails;
+import com.campusconnect.userservice.common.util.Emails;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 

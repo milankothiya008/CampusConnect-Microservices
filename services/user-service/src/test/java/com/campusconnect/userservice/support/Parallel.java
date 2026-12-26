@@ -1,7 +1,7 @@
 package com.campusconnect.userservice.support;
 
-import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.common.error.BusinessException;
+import com.campusconnect.userservice.common.error.ErrorCode;
 
 import java.util.ArrayList;
 import java.util.List;

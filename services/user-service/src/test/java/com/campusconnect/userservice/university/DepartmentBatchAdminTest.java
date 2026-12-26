@@ -1,6 +1,8 @@
 package com.campusconnect.userservice.university;
 
 import com.campusconnect.userservice.support.AccountTestSupport;
+import com.campusconnect.userservice.university.model.Batch;
+import com.campusconnect.userservice.university.model.Department;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.query.Criteria;

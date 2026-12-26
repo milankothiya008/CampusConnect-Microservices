@@ -1,11 +1,14 @@
 package com.campusconnect.userservice.auth;
 
+import com.campusconnect.userservice.auth.controller.RefreshCookie;
 import com.campusconnect.userservice.auth.dto.LoginRequest;
-import com.campusconnect.userservice.support.AccountTestSupport;
+import com.campusconnect.userservice.auth.model.SignInResult;
+import com.campusconnect.userservice.auth.service.AuthService;
 import com.campusconnect.userservice.common.error.ErrorCode;
-import com.campusconnect.userservice.common.text.Hashing;
+import com.campusconnect.userservice.common.util.Hashing;
+import com.campusconnect.userservice.support.AccountTestSupport;
 import com.campusconnect.userservice.support.Parallel;
-import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.user.model.User;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

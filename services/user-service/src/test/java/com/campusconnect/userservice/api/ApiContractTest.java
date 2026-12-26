@@ -1,8 +1,8 @@
 package com.campusconnect.userservice.api;
 
-import com.campusconnect.userservice.support.TestUsers;
 import com.campusconnect.userservice.support.IntegrationTest;
-import com.campusconnect.userservice.university.email.UniversityIdentity;
+import com.campusconnect.userservice.support.TestUsers;
+import com.campusconnect.userservice.university.model.UniversityIdentity;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

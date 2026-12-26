@@ -1,10 +1,11 @@
 package com.campusconnect.userservice.registration;
 
-import java.util.ArrayList;
 import com.campusconnect.userservice.registration.dto.ResendVerificationRequest;
-import com.campusconnect.userservice.support.Parallel;
 import com.campusconnect.userservice.registration.dto.VerifyEmailRequest;
-import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.registration.service.RegistrationService;
+import com.campusconnect.userservice.support.Parallel;
+import com.campusconnect.userservice.user.model.User;
+import java.util.ArrayList;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

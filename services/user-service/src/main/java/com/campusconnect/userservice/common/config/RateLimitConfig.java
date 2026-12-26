@@ -15,7 +15,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import java.time.Duration;
 
 @Configuration
-class RateLimitConfig {
+public class RateLimitConfig {
 
     private static final Duration KEEP_FULL_BUCKET_FOR = Duration.ofSeconds(10);
 

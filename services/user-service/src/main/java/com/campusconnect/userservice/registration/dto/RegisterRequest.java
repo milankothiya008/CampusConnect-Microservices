@@ -1,8 +1,8 @@
 package com.campusconnect.userservice.registration.dto;
 
-import com.campusconnect.userservice.common.text.Emails;
-import com.campusconnect.userservice.user.ValidPassword;
-import com.campusconnect.userservice.user.ValidPhoneNumber;
+import com.campusconnect.userservice.common.util.Emails;
+import com.campusconnect.userservice.user.validation.ValidPassword;
+import com.campusconnect.userservice.user.validation.ValidPhoneNumber;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

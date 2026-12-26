@@ -1,0 +1,29 @@
+package com.campusconnect.userservice.common.model;
+
+import lombok.Getter;
+import lombok.Setter;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
+import lombok.Builder;
+
+import org.springframework.data.mongodb.core.mapping.Field;
+
+import java.time.Instant;
+
+@Getter
+@Setter
+@SuperBuilder
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public abstract class SoftDeleteEntity extends BaseEntity {
+
+    @Builder.Default
+    @Field("deleted")
+    private boolean deleted = false;
+
+    @Field("deleted_at")
+    private Instant deletedAt;
+
+    @Field("deleted_by")
+    private String deletedBy;
+}

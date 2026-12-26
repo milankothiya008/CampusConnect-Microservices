@@ -1,8 +1,9 @@
 package com.campusconnect.userservice.registration;
 
+import com.campusconnect.userservice.registration.controller.RegistrationCookie;
+import com.campusconnect.userservice.user.model.Role;
+import com.campusconnect.userservice.user.model.User;
 import org.springframework.test.web.servlet.MvcResult;
-import com.campusconnect.userservice.user.Role;
-import com.campusconnect.userservice.user.User;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

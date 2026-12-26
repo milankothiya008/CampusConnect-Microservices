@@ -1,7 +1,7 @@
 package com.campusconnect.userservice.audit.dto;
 
-import com.campusconnect.userservice.audit.AuditAction;
-import com.campusconnect.userservice.audit.AuditTargetType;
+import com.campusconnect.userservice.audit.model.AuditAction;
+import com.campusconnect.userservice.audit.model.AuditTargetType;
 
 import java.time.Instant;
 

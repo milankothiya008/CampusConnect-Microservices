@@ -1,6 +1,6 @@
 package com.campusconnect.userservice.registration.dto;
 
-import com.campusconnect.userservice.user.Role;
+import com.campusconnect.userservice.user.model.Role;
 
 public enum AccountType {
     STUDENT(Role.STUDENT),

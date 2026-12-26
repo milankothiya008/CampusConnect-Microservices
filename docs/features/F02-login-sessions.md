@@ -122,24 +122,27 @@ An address that is neither a student, faculty nor the admin address is refused *
 ## 5. LLD
 ```
 auth/
-├── AuthController        login · refresh · logout · logout-all (HTTP only)
-├── AuthService           orchestrates; password check; upgrades old hashes
-├── AuthProperties        app.auth.* (validated at startup)
-├── LoginAttemptLimiter   5 tokens per email per 15 min, via common/ratelimit/RateLimiter
-├── RefreshCookie         builds / clears cc_refresh
-├── dto/                  LoginRequest, AuthResponse
-├── accesstoken/
-│   ├── TokenSigningKey   reads the private key (PEM or base64, ≥ 2048 bits), calculates the public key
-│   ├── AccessTokenConfig JwtEncoder, JwtDecoder (RS256, exp, iss, aud), role → ROLE_ converter
-│   ├── AccessTokenIssuer the only place that decides a token's claims
-│   └── JwksController    GET /.well-known/jwks.json
-└── refreshtoken/
-    ├── RefreshToken      document; Instant times; TTL index
-    ├── RefreshTokenRepository
-    ├── RefreshTokenService  start · rotate · end session · end all sessions
-    └── EndedSessionStore     writes the Redis list of ended sessions; the gateway reads it (D10)
-common/web/CookieSettings   shared by cc_reg and cc_refresh
-common/text/Hashing         SHA-256 hex
+├── controller/
+│   ├── AuthController        login · refresh · logout · logout-all (HTTP only)
+│   ├── JwksController        GET /.well-known/jwks.json
+│   └── RefreshCookie         builds / clears cc_refresh
+├── service/
+│   ├── AuthService           orchestrates; password check; upgrades old hashes
+│   ├── AccessTokenIssuer     the only place that decides a token's claims
+│   ├── RefreshTokenService   start · rotate · end session · end all sessions
+│   └── LoginAttemptLimiter   5 tokens per email per 15 min, via common/ratelimit/RateLimiter
+├── repository/
+│   ├── RefreshTokenRepository
+│   └── EndedSessionStore     writes the Redis list of ended sessions; the gateway reads it (D10)
+├── model/                    RefreshToken (document, TTL index), AccessToken, IssuedRefreshToken,
+│                             RefreshTokenRotation, SignInResult
+├── dto/                      LoginRequest, AuthResponse
+└── config/
+    ├── AuthProperties        app.auth.* (validated at startup)
+    ├── TokenSigningKey       reads the private key (PEM or base64, ≥ 2048 bits), calculates the public key
+    └── AccessTokenConfig     JwtEncoder, JwtDecoder (RS256, exp, iss, aud), role → ROLE_ converter
+common/web/CookieSettings     shared by cc_reg and cc_refresh
+common/util/Hashing           SHA-256 hex
 ```
 Removed: `JwtService`, `JwtProperties`, `JwtAuthenticationFilter`, `CustomUserDetailsService`, `RotatedRefreshToken`, `RefreshTokenRequest`, `LogoutRequest`, `MongoTransactionConfig`, the `AuthenticationManager` bean, jjwt.
 

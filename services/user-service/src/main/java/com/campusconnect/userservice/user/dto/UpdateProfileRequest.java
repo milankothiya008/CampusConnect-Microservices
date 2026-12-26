@@ -1,7 +1,7 @@
 package com.campusconnect.userservice.user.dto;
 
-import com.campusconnect.userservice.user.Theme;
-import com.campusconnect.userservice.user.ValidPhoneNumber;
+import com.campusconnect.userservice.user.model.Theme;
+import com.campusconnect.userservice.user.validation.ValidPhoneNumber;
 import jakarta.validation.constraints.Size;
 
 public record UpdateProfileRequest(

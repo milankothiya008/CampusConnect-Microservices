@@ -1,7 +1,7 @@
 package com.campusconnect.userservice.user.dto;
 
-import com.campusconnect.userservice.user.Role;
-import com.campusconnect.userservice.user.Theme;
+import com.campusconnect.userservice.user.model.Role;
+import com.campusconnect.userservice.user.model.Theme;
 
 public record UserResponse(
         String id,

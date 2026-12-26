@@ -1,6 +1,6 @@
 package com.campusconnect.userservice.admin.dto;
 
-import com.campusconnect.userservice.user.Role;
+import com.campusconnect.userservice.user.model.Role;
 
 import java.time.Instant;
 

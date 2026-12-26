@@ -1,11 +1,12 @@
 package com.campusconnect.userservice.password;
 
 import com.campusconnect.userservice.common.error.ErrorCode;
-import com.campusconnect.userservice.common.text.Hashing;
+import com.campusconnect.userservice.common.util.Hashing;
 import com.campusconnect.userservice.password.dto.CompleteResetRequest;
+import com.campusconnect.userservice.password.service.PasswordService;
 import com.campusconnect.userservice.support.AccountTestSupport;
 import com.campusconnect.userservice.support.Parallel;
-import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.user.model.User;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

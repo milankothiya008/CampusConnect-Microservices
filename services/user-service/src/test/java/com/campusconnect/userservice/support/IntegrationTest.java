@@ -1,6 +1,6 @@
 package com.campusconnect.userservice.support;
 
-import com.campusconnect.userservice.user.UserRepository;
+import com.campusconnect.userservice.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

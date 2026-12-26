@@ -1,9 +1,9 @@
 package com.campusconnect.userservice.admin;
 
 import com.campusconnect.userservice.support.AccountTestSupport;
-import com.campusconnect.userservice.user.Role;
-import com.campusconnect.userservice.user.User;
-import com.campusconnect.userservice.user.UserRepository;
+import com.campusconnect.userservice.user.model.Role;
+import com.campusconnect.userservice.user.model.User;
+import com.campusconnect.userservice.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

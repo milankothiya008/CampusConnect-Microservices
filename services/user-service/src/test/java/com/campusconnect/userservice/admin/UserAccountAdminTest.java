@@ -1,7 +1,7 @@
 package com.campusconnect.userservice.admin;
 
 import com.campusconnect.userservice.support.AccountTestSupport;
-import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.user.model.User;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 

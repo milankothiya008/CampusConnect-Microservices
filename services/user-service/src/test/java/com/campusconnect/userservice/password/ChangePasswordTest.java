@@ -1,8 +1,8 @@
 package com.campusconnect.userservice.password;
 
-import com.campusconnect.userservice.auth.RefreshCookie;
+import com.campusconnect.userservice.auth.controller.RefreshCookie;
 import com.campusconnect.userservice.support.AccountTestSupport;
-import com.campusconnect.userservice.user.User;
+import com.campusconnect.userservice.user.model.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;

@@ -261,6 +261,7 @@ Both GitHub repos are **public** (checked: GitHub API returns 200 without login)
 - **Choice:** package-by-feature, base package `com.campusconnect.userservice` (instead of the placeholder `com.example`).
 - **Why:** with package-by-layer, one feature is spread over 6 folders and everything is `public`. With package-by-feature, everything for registration sits together (**high cohesion**), unrelated features don't touch each other (**low coupling**), and helpers can be package-private. Renaming now is cheap; in 6 months it is expensive.
 - Login/refresh code moves into `auth/` **without logic changes** (those come in F02).
+- **Changed on 2026-12-26:** feature first, **then the same layer folders inside every feature** (`controller/`, `service/`, `repository/`, `model/`, `dto/`, `mapper/`, `config/`). **Why:** any path can be guessed, e.g. `auth/controller/AuthController`. **Trade-off:** classes used across those folders must be `public`. The layout and a "where do I look?" table are in `services/user-service/README.md`.
 
 ### D14 — Rich domain object instead of setters
 - **Today:** `userMapper.toEntity(request)` followed by many `setXxx()` calls. Any code can create a user in an invalid state.
@@ -296,6 +297,7 @@ Both GitHub repos are **public** (checked: GitHub API returns 200 without login)
 ## 5. LLD — low-level design
 
 ### Packages and classes
+The tree below is the F01 plan. The current layout (feature → layer folders) is in `services/user-service/README.md`.
 ```
 com.campusconnect.userservice
 ├── UserServiceApplication

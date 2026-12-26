@@ -75,7 +75,7 @@ public class RegistrationService {
         PendingRegistration pending = findPendingRegistration(registrationId, request.email());
         if (pending == null) {
             throw new BusinessException(ErrorCode.VERIFICATION_FAILED,
-                    "This code has expired. Please register again or request a new code.");
+                    "We could not find your registration. It ends after 30 minutes and works only in the browser that started it. Please register again.");
         }
 
         VerificationResult result = codes.verify(Purpose.REGISTRATION, pending.id(), request.code());

@@ -19,7 +19,7 @@ On its first start the service creates `admin@ddu.ac.in`; its password is `ADMIN
 1. **Import** `services/user-service/postman/user-service.local.postman_collection.json`. It already holds the admin password and is git-ignored, like `.env`. The committed `user-service.postman_collection.json` is the same collection with `adminPassword` empty.
 2. Run the folders **in order**, one request at a time, or all at once with **Run collection** (40 requests, 41 checks). Scripts save `accessToken`, `code`, `userId` and `resetToken` for you.
 3. Every send of **1.1 Register** makes a new student email (like `24cekqz482@ddu.ac.in`: batch 24, department CE) and phone, so the collection can be run again and again.
-4. Cookies (`cc_reg`, `cc_refresh`) are kept by Postman automatically: click **Cookies** under the Send button to see them.
+4. Cookies are sent by hand, so the collection doesn't depend on Postman's cookie jar. **1.1 Register** saves the `cc_reg` value in `{{registrationCookie}}`; 1.2 and 1.4 send it in a `Cookie` header (Headers tab), with the cookie jar turned off for those requests (Settings tab). Logins save `cc_refresh` in `{{refreshCookie}}` for refresh and logout. A browser does all this by itself.
 
 ## 3. How every request travels
 
@@ -152,6 +152,7 @@ Rate-limit keys (`otp:cooldown`, `otp:sent`, `login:attempts`) hold binary Bucke
 |---|---|
 | 429 everywhere after testing | wait for `Retry-After`, or in redis-cli: `DEL login:attempts:<hash>` / `FLUSHDB` (wipes all Redis data) |
 | Code expired | codes live 10 min: send a new one (1.2 after 60 s) |
+| 1.4 says "We could not find your registration" | the `cc_reg` cookie is missing or belongs to another registration: run 1.1 again, then 1.2 → Mailpit → 1.4 without re-sending 1.1 in between |
 | 401 on a protected request | the access token lives 15 min: run 2.3 Refresh |
 | 6.1 Admin login fails | you changed the admin password: put the new one in the collection variable `adminPassword` |
 | Startup fails: config server | start `ConfigServerApplication` with profile `native` first |

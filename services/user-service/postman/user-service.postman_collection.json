@@ -133,7 +133,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 202', () => pm.response.to.have.status(202));"
+                  "pm.test('status is 202', () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('registrationCookie', '');",
+                  "for (const header of pm.response.headers.all()) {",
+                  "    if (header.key.toLowerCase() === 'set-cookie' && header.value.startsWith('cc_reg=')) {",
+                  "        pm.collectionVariables.set('registrationCookie', header.value.split(';')[0].substring(7));",
+                  "    }",
+                  "}",
+                  "pm.test('cc_reg cookie saved in {{registrationCookie}}', () => pm.expect(pm.collectionVariables.get('registrationCookie')).to.not.be.empty);"
                 ]
               }
             }
@@ -144,6 +151,10 @@
           "request": {
             "method": "POST",
             "header": [
+              {
+                "key": "Cookie",
+                "value": "cc_reg={{registrationCookie}}"
+              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
@@ -174,6 +185,9 @@
               "type": "noauth"
             },
             "description": "429 within 60 s of 1.1. After 60 s it sends a new code (202): 1.3 reads the newest one."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           },
           "event": [
             {
@@ -242,6 +256,10 @@
             "method": "POST",
             "header": [
               {
+                "key": "Cookie",
+                "value": "cc_reg={{registrationCookie}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
@@ -270,6 +288,9 @@
             "auth": {
               "type": "noauth"
             }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           },
           "event": [
             {
@@ -379,7 +400,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);"
+                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);",
+                  "pm.collectionVariables.set('refreshCookie', '');",
+                  "for (const header of pm.response.headers.all()) {",
+                  "    if (header.key.toLowerCase() === 'set-cookie' && header.value.startsWith('cc_refresh=')) {",
+                  "        pm.collectionVariables.set('refreshCookie', header.value.split(';')[0].substring(11));",
+                  "    }",
+                  "}",
+                  "pm.test('cc_refresh cookie saved in {{refreshCookie}}', () => pm.expect(pm.collectionVariables.get('refreshCookie')).to.not.be.empty);"
                 ]
               }
             }
@@ -436,7 +464,12 @@
           "name": "2.3 Refresh (cookie only)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "cc_refresh={{refreshCookie}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/refresh",
               "host": [
@@ -453,6 +486,9 @@
               "type": "noauth"
             }
           },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
           "event": [
             {
               "listen": "test",
@@ -460,7 +496,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);"
+                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);",
+                  "pm.collectionVariables.set('refreshCookie', '');",
+                  "for (const header of pm.response.headers.all()) {",
+                  "    if (header.key.toLowerCase() === 'set-cookie' && header.value.startsWith('cc_refresh=')) {",
+                  "        pm.collectionVariables.set('refreshCookie', header.value.split(';')[0].substring(11));",
+                  "    }",
+                  "}",
+                  "pm.test('cc_refresh cookie saved in {{refreshCookie}}', () => pm.expect(pm.collectionVariables.get('refreshCookie')).to.not.be.empty);"
                 ]
               }
             }
@@ -822,6 +865,13 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);",
+                  "pm.collectionVariables.set('refreshCookie', '');",
+                  "for (const header of pm.response.headers.all()) {",
+                  "    if (header.key.toLowerCase() === 'set-cookie' && header.value.startsWith('cc_refresh=')) {",
+                  "        pm.collectionVariables.set('refreshCookie', header.value.split(';')[0].substring(11));",
+                  "    }",
+                  "}",
+                  "pm.test('cc_refresh cookie saved in {{refreshCookie}}', () => pm.expect(pm.collectionVariables.get('refreshCookie')).to.not.be.empty);",
                   "const oldPassword = pm.collectionVariables.get('studentPassword');",
                   "pm.collectionVariables.set('studentPassword', pm.collectionVariables.get('newPassword'));",
                   "pm.collectionVariables.set('newPassword', oldPassword);"
@@ -1031,7 +1081,12 @@
           "name": "5.6 Old session is gone (401)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "cc_refresh={{refreshCookie}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/refresh",
               "host": [
@@ -1047,6 +1102,9 @@
             "auth": {
               "type": "noauth"
             }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           },
           "event": [
             {
@@ -1102,7 +1160,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);"
+                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);",
+                  "pm.collectionVariables.set('refreshCookie', '');",
+                  "for (const header of pm.response.headers.all()) {",
+                  "    if (header.key.toLowerCase() === 'set-cookie' && header.value.startsWith('cc_refresh=')) {",
+                  "        pm.collectionVariables.set('refreshCookie', header.value.split(';')[0].substring(11));",
+                  "    }",
+                  "}",
+                  "pm.test('cc_refresh cookie saved in {{refreshCookie}}', () => pm.expect(pm.collectionVariables.get('refreshCookie')).to.not.be.empty);"
                 ]
               }
             }
@@ -1623,7 +1688,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);"
+                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);",
+                  "pm.collectionVariables.set('refreshCookie', '');",
+                  "for (const header of pm.response.headers.all()) {",
+                  "    if (header.key.toLowerCase() === 'set-cookie' && header.value.startsWith('cc_refresh=')) {",
+                  "        pm.collectionVariables.set('refreshCookie', header.value.split(';')[0].substring(11));",
+                  "    }",
+                  "}",
+                  "pm.test('cc_refresh cookie saved in {{refreshCookie}}', () => pm.expect(pm.collectionVariables.get('refreshCookie')).to.not.be.empty);"
                 ]
               }
             }
@@ -1633,7 +1705,12 @@
           "name": "8.2 Logout (this device)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "cc_refresh={{refreshCookie}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/logout",
               "host": [
@@ -1649,6 +1726,9 @@
             "auth": {
               "type": "noauth"
             }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           },
           "event": [
             {
@@ -1666,7 +1746,12 @@
           "name": "8.3 Refresh after logout (401)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "cc_refresh={{refreshCookie}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/refresh",
               "host": [
@@ -1682,6 +1767,9 @@
             "auth": {
               "type": "noauth"
             }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           },
           "event": [
             {
@@ -1737,7 +1825,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);"
+                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);",
+                  "pm.collectionVariables.set('refreshCookie', '');",
+                  "for (const header of pm.response.headers.all()) {",
+                  "    if (header.key.toLowerCase() === 'set-cookie' && header.value.startsWith('cc_refresh=')) {",
+                  "        pm.collectionVariables.set('refreshCookie', header.value.split(';')[0].substring(11));",
+                  "    }",
+                  "}",
+                  "pm.test('cc_refresh cookie saved in {{refreshCookie}}', () => pm.expect(pm.collectionVariables.get('refreshCookie')).to.not.be.empty);"
                 ]
               }
             }
@@ -1787,7 +1882,12 @@
           "name": "8.6 Refresh after logout-all (401)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "cc_refresh={{refreshCookie}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/refresh",
               "host": [
@@ -1803,6 +1903,9 @@
             "auth": {
               "type": "noauth"
             }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
           },
           "event": [
             {
@@ -1870,6 +1973,14 @@
     },
     {
       "key": "resetToken",
+      "value": ""
+    },
+    {
+      "key": "registrationCookie",
+      "value": ""
+    },
+    {
+      "key": "refreshCookie",
       "value": ""
     }
   ]

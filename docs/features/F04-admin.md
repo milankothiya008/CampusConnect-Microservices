@@ -51,8 +51,9 @@ Compare with D1–D4.
 1. Set `is_active=false`. From this moment login and refresh are refused.
 2. End every session (`endAllSessions`).
 3. Write an audit entry: actor, `active` → `inactive`.
-- The access token already issued still lives up to 15 minutes. **user-service refuses it at once** (`CurrentUserService` → 403 `ACCOUNT_DISABLED`); other services accept it until it expires.
-- Trade-off: up to 15 minutes in other services, the same as F02 D2. F09 will publish a `user.deactivated` event to close the gap.
+- Step 2 also puts every session in the ended-sessions list (F02 D10), so **every access token stops working at once** (401).
+- Login with the **right** password then answers 403 `ACCOUNT_DISABLED` ("Contact the university admin"). A wrong password still gets `INVALID_CREDENTIALS`, so only the owner learns the account is deactivated.
+- Belt and braces: `CurrentUserService` also checks `is_active` on every request, in case a session was missed.
 - The admin can't be deactivated: nobody could manage the system any more.
 
 **D4 — Search.**
@@ -62,5 +63,5 @@ Compare with D1–D4.
 
 ## 3. Tests (11)
 - `AdminAccountTest` (2): created once, a restart keeps the changed password, audit entry; students get 403, anonymous gets 401.
-- `UserAccountAdminTest` (5): search by name and email in any case, `.*` finds nothing, paging, no phone; deactivate → refresh 401 + old access token 403 + login 401 + audit; reactivate, a repeat is a no-op, audit endpoint newest first; admin can't be deactivated; 404, missing `active`, `page=abc` → `INVALID_PARAMETER`, size capped at 100.
+- `UserAccountAdminTest` (5): search by name and email in any case, `.*` finds nothing, paging, no phone; deactivate → old access token 401 at once + refresh 401 + login with the right password 403 `ACCOUNT_DISABLED` + audit; reactivate, a repeat is a no-op, audit endpoint newest first; admin can't be deactivated; 404, missing `active`, `page=abc` → `INVALID_PARAMETER`, size capped at 100.
 - `ReferenceDataAdminTest` (4): create + visible to students + audit; duplicate, bad codes, unknown code; inactive department blocks registration but not its members; batches.

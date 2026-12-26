@@ -74,7 +74,7 @@ app:
       issuer: urn:campusconnect:user-service
       audience: campusconnect-api
       ttl: 15m
-      # signing-key (id and private-key) and previous-keys: from the config server, i.e. the
+      # signing-key (id and private-key): from the config server, i.e. the
       # JWT_KEY_ID and JWT_PRIVATE_KEY environment variables
     refresh-token:
       ttl: 7d                     # a session unused for 7 days ends

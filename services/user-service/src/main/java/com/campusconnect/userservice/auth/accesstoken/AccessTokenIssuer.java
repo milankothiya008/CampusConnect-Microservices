@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Creates signed access tokens (JWTs). The only class that decides what a token contains (F02 D5).
@@ -26,7 +25,7 @@ import java.util.UUID;
  * role STUDENT / FACULTY / ADMIN        what the user may do (authorization)
  * department CE, IT...                  for department rules, e.g. "this drive is for CE only"
  * batch 24, 25... (students only)       for batch rules, e.g. "final-year students only"
- * jti  random id                        tells tokens apart, e.g. in logs
+ * sid  the session (one login)         sign-out ends the session, and its tokens stop working (F02 D10)
  * iat, exp                              issued at, expires at (15 minutes later)
  * </pre>
  * No email or name: a JWT is only base64, readable by anyone who holds it, so it carries no personal data.
@@ -39,15 +38,17 @@ public class AccessTokenIssuer {
     static final String ROLE_CLAIM = "role";
     static final String DEPARTMENT_CLAIM = "department";
     static final String BATCH_CLAIM = "batch";
+    static final String SESSION_CLAIM = "sid";
 
     private final JwtEncoder encoder;
-    private final SigningKeys keys;
+    private final TokenSigningKey key;
     private final AuthProperties properties;
 
     public record AccessToken(String value, Duration validFor) {
     }
 
-    public AccessToken issue(User user) {
+    /** @param sessionId the session (login) the token belongs to */
+    public AccessToken issue(User user, String sessionId) {
         AuthProperties.AccessTokenSettings settings = properties.accessToken();
         Instant now = Instant.now();
 
@@ -56,7 +57,7 @@ public class AccessTokenIssuer {
                 .audience(List.of(settings.audience()))
                 .subject(user.getId())
                 .claim(ROLE_CLAIM, user.getRole().name())
-                .id(UUID.randomUUID().toString())
+                .claim(SESSION_CLAIM, sessionId)
                 .issuedAt(now)
                 .expiresAt(now.plus(settings.ttl()));
         // The admin has no department, and only students have a batch.
@@ -68,7 +69,7 @@ public class AccessTokenIssuer {
         }
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256)
                 .type("JWT")
-                .keyId(keys.currentKeyId())
+                .keyId(key.getId())
                 .build();
 
         String token = encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();

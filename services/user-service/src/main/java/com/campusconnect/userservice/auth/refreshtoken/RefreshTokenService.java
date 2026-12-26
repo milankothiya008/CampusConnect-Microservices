@@ -14,6 +14,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Login sessions, kept alive by refresh tokens (F02 D6, D7).
@@ -32,9 +33,14 @@ public class RefreshTokenService {
     private final RefreshTokenRepository tokens;
     private final MongoTemplate mongo;
     private final AuthProperties properties;
+    private final EndedSessions endedSessions;
 
-    /** A refresh token as the client receives it, exactly once. We keep only its hash. */
-    public record IssuedRefreshToken(String value, Instant expiresAt) {
+    /**
+     * A refresh token as the client receives it, exactly once. We keep only its hash.
+     *
+     * @param sessionId the login this token belongs to; the access token carries it too (F02 D10)
+     */
+    public record IssuedRefreshToken(String value, String sessionId, Instant expiresAt) {
     }
 
     /** The result of a refresh: whose session it is, and the token that replaces the old one. */
@@ -46,7 +52,7 @@ public class RefreshTokenService {
         AuthProperties.RefreshTokenSettings settings = properties.refreshToken();
         RefreshToken token = tokens.insert(RefreshToken.startSession(
                 userId, Hashing.sha256Hex(value), Instant.now(), settings.ttl(), settings.sessionMaxLifetime()));
-        return new IssuedRefreshToken(value, token.getExpiresAt());
+        return new IssuedRefreshToken(value, token.getSessionId(), token.getExpiresAt());
     }
 
     /** @throws BusinessException {@code INVALID_REFRESH_TOKEN} if the token can't be used (any reason) */
@@ -67,20 +73,22 @@ public class RefreshTokenService {
             }
             throw sessionEnded();
         }
-        return new Rotation(current.getUserId(), new IssuedRefreshToken(nextValue, next.getExpiresAt()));
+        return new Rotation(current.getUserId(),
+                new IssuedRefreshToken(nextValue, next.getSessionId(), next.getExpiresAt()));
     }
 
     /** Logout: ends the session this token belongs to. Unknown or already-ended tokens are ignored. */
     public void endSession(String tokenValue) {
         RefreshToken token = findByValue(tokenValue);
         if (token != null) {
-            revokeSession(token.getSessionId(), Instant.now());
+            endSessions(List.of(token.getSessionId()));
         }
     }
 
     /** "Sign out everywhere": ends every session of the user. */
     public void endAllSessions(String userId) {
-        revokeActive(Criteria.where("user_id").is(userId), Instant.now());
+        Query active = Query.query(Criteria.where("user_id").is(userId).and("revoked_at").is(null));
+        endSessions(mongo.findDistinct(active, "session_id", RefreshToken.class, String.class));
     }
 
     private RefreshToken findCurrentToken(String tokenValue, Instant now) {
@@ -103,7 +111,7 @@ public class RefreshTokenService {
         boolean secondTab = token.getUsedAt().plus(properties.refreshToken().reuseGracePeriod()).isAfter(now);
         if (!secondTab) {
             log.warn("A used refresh token was presented again; ending session {}", token.getSessionId());
-            revokeSession(token.getSessionId(), now);
+            endSessions(List.of(token.getSessionId()));
         }
     }
 
@@ -116,13 +124,18 @@ public class RefreshTokenService {
                 .getModifiedCount() == 1;
     }
 
-    private void revokeSession(String sessionId, Instant now) {
-        revokeActive(Criteria.where("session_id").is(sessionId), now);
-    }
-
-    private void revokeActive(Criteria which, Instant now) {
-        Query active = Query.query(which.and("revoked_at").is(null));
-        mongo.updateMulti(active, new Update().set("revoked_at", now), RefreshToken.class);
+    /**
+     * Ends sessions completely:
+     * 1. their refresh tokens are revoked, so no new access token can be made;
+     * 2. they are added to {@link EndedSessions}, so the access tokens already given out stop working too.
+     */
+    private void endSessions(List<String> sessionIds) {
+        if (sessionIds.isEmpty()) {
+            return;
+        }
+        Query active = Query.query(Criteria.where("session_id").in(sessionIds).and("revoked_at").is(null));
+        mongo.updateMulti(active, new Update().set("revoked_at", Instant.now()), RefreshToken.class);
+        endedSessions.addAll(sessionIds);
     }
 
     /** @return {@code null} if there is no such token */

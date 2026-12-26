@@ -57,15 +57,30 @@ user-service is the only **issuer**. Every service (user-service included) is a 
 - **RS256:** the private key signs (only user-service has it); the public key checks (anyone may have it, published at `/.well-known/jwks.json`, RFC 7517).
 - **Trade-off:** RSA signing is slower than HMAC (≈ 1 ms). That's irrelevant at one signature per login or refresh.
 
-### D4 — Key id (`kid`) and rotation
-Every token says which key signed it (`kid`). To rotate: new key with a new id; the old public key goes to `previous-keys` for 15 minutes (the longest a token lives), then is removed. Nobody gets signed out.
+### D4 — One key, with an id (`kid`)
+- One RSA key pair; `JWT_KEY_ID` is written as `kid` in every token. Other services see a new `kid` and fetch our JWKS again at once.
+- **Changing the key:** give it a new id and restart. Tokens signed with the old key are refused once; clients refresh with their refresh token (MongoDB, not RSA), so **nobody is signed out**.
+- *Simplified on 2026-12-26:* no `previous-keys` list any more. It only avoided that one extra refresh. Add it back when several instances must change keys with zero 401s (3-phase rotation).
 
 ### D5 — Access token: short and minimal
-15 minutes. Claims: `iss`, `aud`, `sub` (user id), `role`, `department`, `batch` (students only), `jti`, `iat`, `exp` (SRS R1.4). **No email or name:** a JWT is only base64, so anyone holding it can read it.
+15 minutes. Claims: `iss`, `aud`, `sub` (user id), `role`, `department`, `batch` (students only), `sid` (session id, D10), `iat`, `exp` (SRS R1.4). No `jti`: nothing needs a per-token id. **No email or name:** a JWT is only base64, so anyone holding it can read it.
 Department and batch come from the email address, which never changes, so they can't go out of date. Other services use them for rules like "this drive is for CE, batch 24" without calling user-service.
-A JWT can't be revoked, so its short life *is* the revocation: logout ends the session, and the last access token dies within 15 minutes.
-**Every service checks:** RS256 signature by a key from our JWKS (picked by `kid`), `exp`/`nbf`, `iss`, `aud`, and `iat` present and not in the future.
-Not Spring's `JwtIssuedAtValidator` for `iat`: it also rejects tokens older than 60 s (it's built for DPoP proofs), which would end every session after one minute. The test proves it.
+**Every token is checked for:** RS256 signature by our public key, `exp`, `iss`, `aud`, and a `sid` whose session hasn't ended (D10).
+
+### D10 — Sign-out works at once (added 2026-12-26)
+- **Problem:** a JWT can't be deleted. Before, logout ended the refresh session, but the access token kept working for up to 15 minutes.
+- **Options:**
+  - (a) Accept the 15 minutes.
+  - (b) A per-token denylist (`jti`).
+  - (c) A per-session list: the token carries its session id (`sid`).
+- **Choice: (c).** Ending a session is what logout, logout-all, a password change or reset, deactivation and reuse detection all do. One list covers them all, per device.
+- **How:**
+  - `RefreshTokenService.endSessions` revokes the refresh tokens (MongoDB) **and** writes `auth:ended-session:<sid>` in Redis.
+  - The `JwtDecoder` refuses a token whose `sid` is in that list.
+  - The key lives 16 minutes (token lifetime + 60 s clock tolerance), then Redis deletes it by itself, so the list stays tiny.
+- **Still stateless:** the list is in Redis, so every instance sees it at once.
+- **Cost:** one Redis lookup per request (well under 1 ms). If Redis is down, requests with a token fail. Login already needs Redis anyway.
+- **Other services** will run the same check against the same Redis keys (read-only), as a shared validator, when they're built.
 
 ### D6 — Refresh token: opaque, hashed, in MongoDB, no transaction
 - 256 random bits, not a JWT: it means nothing outside our database. We store only its SHA-256 hash.
@@ -96,15 +111,15 @@ auth/
 ├── RefreshCookie         builds / clears cc_refresh
 ├── dto/                  LoginRequest, AuthResponse
 ├── accesstoken/
-│   ├── RsaKeys           reads PEM/base64 keys, ≥ 2048 bits
-│   ├── SigningKeys       current key pair + previous public keys (JWK set)
-│   ├── AccessTokenConfig JwtEncoder, JwtDecoder (RS256, iss, aud), role → ROLE_ converter
+│   ├── TokenSigningKey   reads the private key (PEM or base64, ≥ 2048 bits), calculates the public key
+│   ├── AccessTokenConfig JwtEncoder, JwtDecoder (RS256, exp, iss, aud, sid), role → ROLE_ converter
 │   ├── AccessTokenIssuer the only place that decides a token's claims
 │   └── JwksController    GET /.well-known/jwks.json
 └── refreshtoken/
     ├── RefreshToken      document; Instant times; TTL index
     ├── RefreshTokenRepository
-    └── RefreshTokenService  start · rotate · end session · end all sessions
+    ├── RefreshTokenService  start · rotate · end session · end all sessions
+    └── EndedSessions     Redis list of ended sessions, for D10
 common/web/CookieSettings   shared by cc_reg and cc_refresh
 common/text/Hashing         SHA-256 hex
 ```
@@ -132,7 +147,8 @@ Removed: `JwtService`, `JwtProperties`, `JwtAuthenticationFilter`, `CustomUserDe
 ## 7. Tests (24 new)
 - **AuthFlowTest (12, real MongoDB and Redis):** login and cookie attributes · token header and claims · same answer for wrong password / unknown email / disabled · rotation · refresh ignores an expired bearer · logout (idempotent) · logout-all · JWKS has no private parts · forged, wrong-audience and expired tokens rejected · hash-only storage and TTL index · old password hash upgraded · `iat` missing or in the future rejected, 5 minutes old accepted.
 - **AuthBreakItTest (6):** 6th attempt refused even with the right password · success resets the count · 12 parallel guesses → exactly 5 checked · stolen token after the grace period ends the session · 8 parallel refreshes → exactly 1 winner and the session goes on · disabled account can't refresh.
-- **SigningKeysTest (6, no Spring, milliseconds):** old and new key both accepted during a rotation · old key's tokens rejected once removed · JWKS has every public key and no private part · a new key with the old id refused at startup · 1024-bit key refused · the private key never in `toString`.
+- **TokenSigningKeyTest (5, no Spring):** public key calculated from the private key · PEM and base64 accepted · JWKS has the public half only · weak or broken key stops startup, without printing it · the private key never in `toString`.
+- *Since D10:* logout stops this device's access token at once and no other device's · logout-all and password change stop every other access token · a token without `sid` is refused · a deactivated user is told why only with the right password. Switching the `sid` check off makes 4 tests fail.
 - `support/Parallel`: the "same moment" helper, now shared with the registration race tests.
 
 ## 8. Configuration

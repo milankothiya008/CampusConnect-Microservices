@@ -62,7 +62,7 @@ Compare with D1, D2, D3 and D4.
   - **shares the login counter** (5 per 15 min), because someone with a stolen access token could otherwise guess passwords here;
   - refuses the same password (`PASSWORD_UNCHANGED`);
   - ends every session and returns a **new one for this device**, so the stolen laptop is out and the user isn't.
-- Access tokens already issued stay valid up to 15 minutes (F02 D2). `CurrentUserService` refuses deactivated accounts at once (`ACCOUNT_DISABLED`).
+- Ending the sessions also stops their access tokens at once (F02 D10); only this device's new token works.
 
 **D5 — Audit log (SRS S12).**
 - `audit_events`: who (`actor_id`), what (`action`), when (`occurred_at`), target (`target_type`, `target_id`), `from_state` → `to_state`.

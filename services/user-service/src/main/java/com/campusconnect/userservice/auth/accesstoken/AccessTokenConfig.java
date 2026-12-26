@@ -1,13 +1,13 @@
 package com.campusconnect.userservice.auth.accesstoken;
 
 import com.campusconnect.userservice.auth.AuthProperties;
+import com.campusconnect.userservice.auth.refreshtoken.EndedSessions;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
-import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -18,48 +18,36 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 
-import java.time.Duration;
-import java.time.Instant;
-
-/** Spring Security's standard JWT classes, set up with our keys and rules (F02 D2). */
+/** Spring Security's standard JWT classes, set up with our key and rules (F02 D2). */
 @Configuration
 class AccessTokenConfig {
 
-    /** How far ahead of ours another clock may be: the same tolerance Spring uses for {@code exp} and {@code nbf}. */
-    private static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
-
+    /** Signs tokens with the private key. */
     @Bean
-    JwtEncoder jwtEncoder(SigningKeys keys) {
-        return new NimbusJwtEncoder(keys.signingKeySource());
+    JwtEncoder jwtEncoder(TokenSigningKey key) {
+        return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key.getJwk())));
     }
 
     /**
-     * How every incoming token is checked: RS256 signature by one of our keys, not expired, our issuer,
-     * our audience, issued in the past. Other services will run the same checks, loading the keys from
-     * our JWKS URL instead.
+     * Checks every incoming token:
+     * <ol>
+     *   <li>the signature: RS256, by our public key (only RS256: a token can't choose "none" or another algorithm);</li>
+     *   <li>{@code exp}: not expired (Spring's default check, with 60 seconds of tolerance for clocks);</li>
+     *   <li>{@code iss} and {@code aud}: made by us, for our API;</li>
+     *   <li>{@code sid}: its session hasn't ended. Sign-out stops a token at once, not when it expires (F02 D10).</li>
+     * </ol>
      */
     @Bean
-    JwtDecoder jwtDecoder(SigningKeys keys, AuthProperties properties) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(keys.verificationKeySource())
-                .jwsAlgorithm(SignatureAlgorithm.RS256) // only RS256: a token can't choose a weaker algorithm
+    JwtDecoder jwtDecoder(TokenSigningKey key, AuthProperties properties, EndedSessions endedSessions) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(key.getPublicKey())
+                .signatureAlgorithm(SignatureAlgorithm.RS256)
                 .build();
         decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(
                 new JwtIssuerValidator(properties.accessToken().issuer()),
                 new JwtAudienceValidator(properties.accessToken().audience()),
-                issuedInThePast()));
+                new JwtClaimValidator<String>(AccessTokenIssuer.SESSION_CLAIM,
+                        sessionId -> sessionId != null && !endedSessions.contains(sessionId))));
         return decoder;
-    }
-
-    /**
-     * {@code iat} must exist and must not be in the future. A future {@code iat} means a broken clock or a broken
-     * issuer, and checks such as "tokens issued before the password change are void" need every token to carry it.
-     *
-     * <p>Not Spring's {@code JwtIssuedAtValidator}: that one also rejects tokens issued more than 60 seconds ago
-     * (it is made for DPoP proofs, which must be brand new), so every session would break after one minute.
-     */
-    private static OAuth2TokenValidator<Jwt> issuedInThePast() {
-        return new JwtClaimValidator<Instant>(JwtClaimNames.IAT,
-                issuedAt -> !issuedAt.isAfter(Instant.now().plus(CLOCK_SKEW)));
     }
 
     /**

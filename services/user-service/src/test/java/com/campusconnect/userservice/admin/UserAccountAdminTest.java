@@ -45,11 +45,14 @@ class UserAccountAdminTest extends AccountTestSupport {
                 .andExpect(jsonPath("$.message").value("Account deactivated."))
                 .andExpect(jsonPath("$.data.active").value(false));
 
+        profile(session.accessToken()) // unexpired, but its session has ended: refused at once
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHENTICATED"));
         refresh(session.refreshCookie()).andExpect(status().isUnauthorized());
-        profile(session.accessToken()) // the access token is still unexpired, but refused here at once
+        login(EMAIL, PASSWORD) // the right password: the user is told why
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"));
-        login(EMAIL, PASSWORD).andExpect(status().isUnauthorized());
+                .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"))
+                .andExpect(jsonPath("$.message").value("This account has been deactivated. Contact the university admin."));
 
         Document event = mongo.getCollection("audit_events").find(new Document("target_id", student.getId())).first();
         assertThat(event.getString("action")).isEqualTo("ACCOUNT_DEACTIVATED");

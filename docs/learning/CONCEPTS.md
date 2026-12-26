@@ -33,7 +33,7 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | Health check scope | Health should reflect "can I serve requests", not every optional dependency. | `management.health.mail.enabled: false` | "What belongs in a readiness probe?" |
 | Idempotent startup work | Seeding that is safe to run repeatedly and concurrently. | `ReferenceDataSeeder` (upsert + setOnInsert) | "How do you seed data with several instances?" |
 | Asymmetric signing (RS256) | Private key signs, public key checks: checkers can't forge. | F02 D3 — `SigningKeys`, `AccessTokenIssuer` | "Why RS256 over HS256 in microservices?" |
-| JWKS + `kid` | Public keys published as JSON; the token names its key, so keys can rotate. | `/.well-known/jwks.json`, `JwksController` | "How do you rotate JWT signing keys without logging users out?" |
+| JWKS + `kid` | Public keys published as JSON; the token names its key, so a checker knows when to fetch a new one. | `/.well-known/jwks.json`, `JwksController` | "How do you rotate JWT signing keys without logging users out?" |
 | Resource server | Each service checks tokens itself, with no call to the issuer per request. | `SecurityConfig.oauth2ResourceServer` | "How does service B trust a token issued by service A?" |
 | Refresh token rotation + reuse detection | Every refresh swaps the token; a used token coming back ends the session. | F02 D7 — `RefreshTokenService.rotate` | "How do you detect a stolen refresh token?" |
 | Optimistic, ordered writes instead of a transaction | Single-document atomic updates in a crash-safe order. | F02 D6 — insert next, then conditional `used_at` | "When don't you need a database transaction?" |
@@ -45,7 +45,7 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | Atomic single use (GETDEL) | Read and delete in one step, so only one parallel request wins. | F03 D3 — `ResetSessionStore.finish` | "How do you make a token single-use across many instances?" |
 | Audit log | Insert-only who/what/when/target/from/to records of important changes. | F03 D5 — `audit/AuditLog` | "What belongs in an audit log, and why insert-only?" |
 | Bootstrapped admin | The first privileged account comes from configuration at startup, created only if missing. | F04 D1 — `AdminAccountSeeder` | "How do you create the first admin in a system with no admin sign-up?" |
-| Revocation gap of stateless tokens | A deactivated user's access token lives until it expires; the issuer can refuse it at once, others can't. | F04 D3 | "You disable a user. How fast are they locked out of every service?" |
+| Revoking stateless tokens | A JWT can't be deleted; carry a session id (`sid`) and keep a short-lived list of ended sessions in Redis. | F02 D10 — `EndedSessions` | "How do you sign a user out at once when you use JWTs?" |
 | Regex injection | User text inside a regex must be quoted, or `.*` matches everything and crafted patterns can be slow. | F04 D4 — `Pattern.quote` | "How do you build a safe search on MongoDB?" |
 | Lost update | Two writers read, change, write the whole document: the second write undoes the first. Fix: update only your fields. | F05 D1 — `UserRepository.saveProfile` | "Two requests edit one record at once. What can go wrong?" |
 | Signed direct upload | The server signs exactly what may be uploaded; the browser sends the file straight to storage. | F05 D3 — `AvatarService.createUploadTicket` | "How do you handle file uploads without them passing through your service?" |

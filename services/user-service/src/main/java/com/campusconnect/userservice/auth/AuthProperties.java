@@ -9,7 +9,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
-import java.util.List;
 
 /** Settings from {@code app.auth.*}. The service refuses to start if one is missing (fail fast). */
 @Validated
@@ -25,18 +24,13 @@ public record AuthProperties(
      * @param audience     the {@code aud} claim: who the token is for; every service checks it
      * @param ttl          lifetime of an access token. Short, because a JWT can't be revoked (F02 D5)
      * @param signingKey   the key pair user-service signs with
-     * @param previousKeys public keys of earlier signing keys, still accepted during a key rotation (F02 D4)
      */
     public record AccessTokenSettings(
             @NotBlank String issuer,
             @NotBlank String audience,
             @NotNull Duration ttl,
-            @NotNull @Valid SigningKey signingKey,
-            List<@Valid PreviousKey> previousKeys
+            @NotNull @Valid SigningKey signingKey
     ) {
-        public AccessTokenSettings {
-            previousKeys = previousKeys == null ? List.of() : List.copyOf(previousKeys);
-        }
     }
 
     /**
@@ -50,10 +44,6 @@ public record AuthProperties(
         public String toString() {
             return "SigningKey[id=" + id + "]";
         }
-    }
-
-    /** @param publicKey RSA public key (X.509 SubjectPublicKeyInfo), as PEM or plain base64 */
-    public record PreviousKey(@NotBlank String id, @NotBlank String publicKey) {
     }
 
     /**

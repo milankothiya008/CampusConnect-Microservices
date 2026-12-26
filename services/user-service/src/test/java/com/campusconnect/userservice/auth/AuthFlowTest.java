@@ -86,21 +86,38 @@ class AuthFlowTest extends AccountTestSupport {
         assertThat(token.getClaimAsString("role")).isEqualTo("STUDENT");
         assertThat(token.getClaimAsString("department")).isEqualTo("CE");
         assertThat(token.getClaimAsString("batch")).isEqualTo("24");
-        assertThat(token.getId()).isNotBlank();
+        assertThat(token.getClaimAsString("sid")) // the session: what sign-out ends
+                .isEqualTo(mongo.getCollection("refresh_tokens").find().first().getString("session_id"));
+        assertThat(token.getId()).isNull(); // no jti: nothing needs one
         assertThat(Duration.between(token.getIssuedAt(), token.getExpiresAt())).isEqualTo(Duration.ofMinutes(15));
         assertThat(token.getClaims()).doesNotContainKeys("email", "name"); // anyone holding a JWT can read it
     }
 
     @Test
-    void wrongPasswordUnknownEmailAndDisabledAccountGetTheSameAnswer() throws Exception {
-        User student = createStudent();
-        setActive(student, false);
+    void aWrongPasswordAndAnUnknownEmailGetTheSameAnswer() throws Exception {
+        createStudent();
 
-        for (var attempt : List.of(List.of(EMAIL, "wrong-password"), List.of("24ceuog999@ddu.ac.in", PASSWORD), List.of(EMAIL, PASSWORD))) {
+        for (var attempt : List.of(List.of(EMAIL, "wrong-password"), List.of("24ceuog999@ddu.ac.in", PASSWORD))) {
             login(attempt.get(0), attempt.get(1))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.errorCode").value("INVALID_CREDENTIALS"));
         }
+    }
+
+    @Test
+    void onlyTheRightPasswordRevealsThatAnAccountIsDeactivated() throws Exception {
+        User student = createStudent();
+        String accessToken = signIn().accessToken();
+        setActive(student, false); // directly in the database: the session is still open
+
+        login(EMAIL, "wrong-password").andExpect(jsonPath("$.errorCode").value("INVALID_CREDENTIALS"));
+        login(EMAIL, PASSWORD)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"));
+        // Even with a session still open, user-service refuses a deactivated account at once.
+        profile(accessToken)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"));
     }
 
     @Test
@@ -161,15 +178,25 @@ class AuthFlowTest extends AccountTestSupport {
     }
 
     @Test
-    void logoutEndsTheSessionAndClearsTheCookie() throws Exception {
+    void logoutEndsThisDevicesSessionAtOnceAndNoOtherOne() throws Exception {
         createStudent();
         Session session = signIn();
+        Session otherDevice = signIn();
+        String sessionId = jwtSessionId(session.accessToken()); // read now: after logout the token is refused
 
         mvc.perform(post("/api/v1/auth/logout").cookie(session.refreshCookie()))
                 .andExpect(status().isNoContent())
                 .andExpect(cookie().maxAge(RefreshCookie.NAME, 0));
 
+        profile(session.accessToken()) // not "in 15 minutes": now
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHENTICATED"));
         refresh(session.refreshCookie()).andExpect(status().isUnauthorized());
+        profile(otherDevice.accessToken()).andExpect(status().isOk());
+        refresh(otherDevice.refreshCookie()).andExpect(status().isOk());
+
+        // Redis forgets the ended session once its last access token would have expired anyway (15 min + 60 s).
+        assertThat(redis.getExpire("auth:ended-session:" + sessionId)).isBetween(950L, 960L);
         // Signing out twice, or without a cookie, is not an error.
         mvc.perform(post("/api/v1/auth/logout").cookie(session.refreshCookie())).andExpect(status().isNoContent());
         mvc.perform(post("/api/v1/auth/logout")).andExpect(status().isNoContent());
@@ -186,6 +213,8 @@ class AuthFlowTest extends AccountTestSupport {
 
         refresh(laptop.refreshCookie()).andExpect(status().isUnauthorized());
         refresh(phone.refreshCookie()).andExpect(status().isUnauthorized());
+        profile(laptop.accessToken()).andExpect(status().isUnauthorized());
+        profile(phone.accessToken()).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/logout-all"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value("UNAUTHENTICATED"));
@@ -246,17 +275,24 @@ class AuthFlowTest extends AccountTestSupport {
     }
 
     @Test
-    void issuedAtMustExistAndMustNotBeInTheFuture() throws Exception {
+    void aTokenWithoutASessionIsRejected() throws Exception {
         User student = createStudent();
         Instant now = Instant.now();
 
-        String fromTheFuture = sign(claims(student, "campusconnect-api", now.plusSeconds(600), now.plusSeconds(1500)));
-        String withoutIssuedAt = sign(claims(student, "campusconnect-api", null, now.plusSeconds(600)));
-        for (String token : List.of(fromTheFuture, withoutIssuedAt)) {
-            profile(token).andExpect(status().isUnauthorized());
-        }
-        // Five minutes old is fine: the check must never become "issued in the last minute".
-        profile(sign(claims(student, "campusconnect-api", now.minusSeconds(300), now.plusSeconds(600)))).andExpect(status().isOk());
+        String withoutSession = sign(JwtClaimsSet.builder()
+                .issuer("urn:campusconnect:user-service")
+                .audience(List.of("campusconnect-api"))
+                .subject(student.getId())
+                .claim("role", "STUDENT")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(600))
+                .build());
+
+        profile(withoutSession).andExpect(status().isUnauthorized());
+    }
+
+    private String jwtSessionId(String accessToken) {
+        return jwtDecoder.decode(accessToken).getClaimAsString("sid");
     }
 
     private String sign(JwtClaimsSet claims) {
@@ -264,18 +300,17 @@ class AuthFlowTest extends AccountTestSupport {
         return ourEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
-    /** @param issuedAt {@code null} leaves the {@code iat} claim out */
+    /** Valid claims, with a session that hasn't ended: only what a test changes can make them fail. */
     private static JwtClaimsSet claims(User user, String audience, Instant issuedAt, Instant expiresAt) {
-        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+        return JwtClaimsSet.builder()
                 .issuer("urn:campusconnect:user-service")
                 .audience(List.of(audience))
                 .subject(user.getId())
                 .claim("role", "STUDENT")
-                .expiresAt(expiresAt);
-        if (issuedAt != null) {
-            claims.issuedAt(issuedAt);
-        }
-        return claims.build();
+                .claim("sid", "a-session-that-has-not-ended")
+                .issuedAt(issuedAt)
+                .expiresAt(expiresAt)
+                .build();
     }
 
     private static String base64Url(String json) {

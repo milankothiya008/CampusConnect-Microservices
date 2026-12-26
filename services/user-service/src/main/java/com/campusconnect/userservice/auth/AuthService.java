@@ -57,9 +57,13 @@ public class AuthService {
         String storedHash = (user == null) ? NO_ACCOUNT_HASH : user.getPasswordHash();
         boolean passwordMatches = passwordEncoder.matches(request.password(), storedHash);
 
-        // Same answer for "no account", "wrong password" and "account disabled": nothing to learn from it.
-        if (user == null || !passwordMatches || !user.isActive()) {
+        // Same answer for "no account" and "wrong password": a guesser learns nothing.
+        if (user == null || !passwordMatches) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
+        }
+        // Only someone who knows the password learns that the account is deactivated: its owner (F04 D3).
+        if (!user.isActive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DISABLED);
         }
 
         loginAttempts.reset(request.email());
@@ -108,7 +112,7 @@ public class AuthService {
     }
 
     private SignedIn signIn(User user, IssuedRefreshToken refreshToken) {
-        AccessTokenIssuer.AccessToken accessToken = accessTokens.issue(user);
+        AccessTokenIssuer.AccessToken accessToken = accessTokens.issue(user, refreshToken.sessionId());
         AuthResponse body = new AuthResponse(accessToken.value(), "Bearer",
                 accessToken.validFor().toSeconds(), userMapper.toResponse(user));
         return new SignedIn(body, refreshToken);

@@ -44,6 +44,7 @@ class PasswordResetTest extends AccountTestSupport {
         login(EMAIL, PASSWORD).andExpect(status().isUnauthorized());
         login(EMAIL, NEW_PASSWORD).andExpect(status().isOk());
         refresh(before.refreshCookie()).andExpect(status().isUnauthorized()); // the old session ended
+        profile(before.accessToken()).andExpect(status().isUnauthorized());   // and its access token with it
         assertThat(auditActionsFor(student.getId())).containsExactly("PASSWORD_RESET");
     }
 

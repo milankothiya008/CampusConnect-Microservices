@@ -21,13 +21,13 @@ import java.util.Map;
 @RequiredArgsConstructor
 class JwksController {
 
-    private final SigningKeys keys;
+    private final TokenSigningKey key;
 
     /** Checkers keep the keys for 5 minutes instead of asking on every request. */
     @GetMapping(value = "/.well-known/jwks.json", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Map<String, Object>> publicKeys() {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
-                .body(keys.publicJwkSetJson());
+                .body(key.publicJwkSetJson());
     }
 }

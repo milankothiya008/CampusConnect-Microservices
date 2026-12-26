@@ -33,7 +33,7 @@ public class RegistrationController {
     /** 202 Accepted, not 201 Created: the account doesn't exist until the email is verified. */
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<RegistrationAccepted>> register(@Valid @RequestBody RegisterRequest request) {
-        RegistrationService.Started started = registrationService.register(request);
+        RegistrationStarted started = registrationService.register(request);
         return ResponseEntity.accepted()
                 .header(HttpHeaders.SET_COOKIE, registrationCookie.issue(started.registrationId()).toString())
                 .body(ApiResponse.of(CHECK_YOUR_EMAIL, started.response()));

@@ -1,16 +1,9 @@
 package com.campusconnect.userservice.verification;
 
 /** The answer to "is this code right?". */
-public record VerificationResult(Outcome outcome, int attemptsLeft) {
-
-    public enum Outcome {
-        VERIFIED,
-        WRONG_CODE,
-        /** Never issued, expired, already used, or deleted after too many wrong attempts. */
-        NO_ACTIVE_CODE
-    }
+public record VerificationResult(VerificationOutcome outcome, int attemptsLeft) {
 
     public boolean verified() {
-        return outcome == Outcome.VERIFIED;
+        return outcome == VerificationOutcome.VERIFIED;
     }
 }

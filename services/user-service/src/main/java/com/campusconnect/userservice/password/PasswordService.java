@@ -5,6 +5,7 @@ import com.campusconnect.userservice.audit.AuditLog;
 import com.campusconnect.userservice.audit.AuditTargetType;
 import com.campusconnect.userservice.auth.AuthService;
 import com.campusconnect.userservice.auth.LoginAttemptLimiter;
+import com.campusconnect.userservice.auth.SignInResult;
 import com.campusconnect.userservice.auth.refreshtoken.RefreshTokenService;
 import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.common.error.ErrorCode;
@@ -102,7 +103,7 @@ public class PasswordService {
      * Checks the current password, saves the new one, signs out every other device, and returns a new
      * session for this device, so the user stays signed in here (F03 D4).
      */
-    public AuthService.SignedIn changePassword(ChangePasswordRequest request) {
+    public SignInResult changePassword(ChangePasswordRequest request) {
         User user = currentUser.getCurrentUser();
 
         // Someone with a stolen access token could guess the current password: count it like a login.

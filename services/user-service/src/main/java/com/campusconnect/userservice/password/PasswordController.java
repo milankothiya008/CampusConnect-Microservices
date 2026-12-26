@@ -1,6 +1,6 @@
 package com.campusconnect.userservice.password;
 
-import com.campusconnect.userservice.auth.AuthService;
+import com.campusconnect.userservice.auth.SignInResult;
 import com.campusconnect.userservice.auth.RefreshCookie;
 import com.campusconnect.userservice.auth.dto.AuthResponse;
 import com.campusconnect.userservice.common.api.ApiResponse;
@@ -48,7 +48,7 @@ public class PasswordController {
     /** Returns a new session (body + cookie) like login, because every old session has just ended. */
     @PostMapping("/api/v1/users/me/password")
     public ResponseEntity<ApiResponse<AuthResponse>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
-        AuthService.SignedIn signedIn = passwordService.changePassword(request);
+        SignInResult signedIn = passwordService.changePassword(request);
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.issue(signedIn.refreshToken()).toString())
                 .body(ApiResponse.of("Password changed. Your other devices have been signed out.", signedIn.response()));

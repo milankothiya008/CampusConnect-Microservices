@@ -35,18 +35,6 @@ public class RefreshTokenService {
     private final AuthProperties properties;
     private final EndedSessions endedSessions;
 
-    /**
-     * A refresh token as the client receives it, exactly once. We keep only its hash.
-     *
-     * @param sessionId the login this token belongs to; the access token carries it too (F02 D10)
-     */
-    public record IssuedRefreshToken(String value, String sessionId, Instant expiresAt) {
-    }
-
-    /** The result of a refresh: whose session it is, and the token that replaces the old one. */
-    public record Rotation(String userId, IssuedRefreshToken nextToken) {
-    }
-
     public IssuedRefreshToken startSession(String userId) {
         String value = SecureTokens.generate();
         AuthProperties.RefreshTokenSettings settings = properties.refreshToken();
@@ -56,7 +44,7 @@ public class RefreshTokenService {
     }
 
     /** @throws BusinessException {@code INVALID_REFRESH_TOKEN} if the token can't be used (any reason) */
-    public Rotation rotate(String tokenValue) {
+    public RefreshTokenRotation rotate(String tokenValue) {
         Instant now = Instant.now();
         RefreshToken current = findCurrentToken(tokenValue, now);
 
@@ -73,7 +61,7 @@ public class RefreshTokenService {
             }
             throw sessionEnded();
         }
-        return new Rotation(current.getUserId(),
+        return new RefreshTokenRotation(current.getUserId(),
                 new IssuedRefreshToken(nextValue, next.getSessionId(), next.getExpiresAt()));
     }
 

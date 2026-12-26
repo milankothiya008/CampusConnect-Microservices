@@ -100,9 +100,9 @@ public class OneTimeCodeService {
                 hash(purpose, subjectId, code), String.valueOf(properties.maxAttempts()));
         int attemptsLeft = result.get(1).intValue();
         return switch (result.get(0).intValue()) {
-            case 1 -> new VerificationResult(VerificationResult.Outcome.VERIFIED, 0);
-            case 0 -> new VerificationResult(VerificationResult.Outcome.WRONG_CODE, attemptsLeft);
-            default -> new VerificationResult(VerificationResult.Outcome.NO_ACTIVE_CODE, 0);
+            case 1 -> new VerificationResult(VerificationOutcome.VERIFIED, 0);
+            case 0 -> new VerificationResult(VerificationOutcome.WRONG_CODE, attemptsLeft);
+            default -> new VerificationResult(VerificationOutcome.NO_ACTIVE_CODE, 0);
         };
     }
 

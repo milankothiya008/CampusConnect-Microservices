@@ -1,6 +1,6 @@
 package com.campusconnect.userservice.auth;
 
-import com.campusconnect.userservice.auth.refreshtoken.RefreshTokenService.IssuedRefreshToken;
+import com.campusconnect.userservice.auth.refreshtoken.IssuedRefreshToken;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;

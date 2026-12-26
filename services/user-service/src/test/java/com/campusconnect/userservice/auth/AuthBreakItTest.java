@@ -91,9 +91,9 @@ class AuthBreakItTest extends AccountTestSupport {
         assertThat(Parallel.successes(outcomes)).isEqualTo(1);
         assertThat(Parallel.failures(outcomes)).containsOnly(ErrorCode.INVALID_REFRESH_TOKEN);
         // The losers were second tabs, not thieves: the winner's session goes on.
-        AuthService.SignedIn winner = null;
+        SignInResult winner = null;
         for (Object outcome : outcomes) {
-            if (outcome instanceof AuthService.SignedIn signedIn) {
+            if (outcome instanceof SignInResult signedIn) {
                 winner = signedIn;
             }
         }

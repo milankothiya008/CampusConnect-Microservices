@@ -53,7 +53,7 @@ public class AuthController {
         return signedOut();
     }
 
-    private ResponseEntity<ApiResponse<AuthResponse>> signedIn(String message, AuthService.SignedIn signedIn) {
+    private ResponseEntity<ApiResponse<AuthResponse>> signedIn(String message, SignInResult signedIn) {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.issue(signedIn.refreshToken()).toString())
                 .body(ApiResponse.of(message, signedIn.response()));

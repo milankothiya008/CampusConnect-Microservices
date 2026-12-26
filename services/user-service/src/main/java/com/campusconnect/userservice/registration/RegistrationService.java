@@ -18,6 +18,7 @@ import com.campusconnect.userservice.user.dto.UserResponse;
 import com.campusconnect.userservice.verification.OneTimeCodeProperties;
 import com.campusconnect.userservice.verification.OneTimeCodeService;
 import com.campusconnect.userservice.verification.Purpose;
+import com.campusconnect.userservice.verification.VerificationOutcome;
 import com.campusconnect.userservice.verification.VerificationResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -49,12 +50,8 @@ public class RegistrationService {
     private final OneTimeCodeProperties codeProperties;
     private final ExistingAccountNotifier existingAccountNotifier;
 
-    /** What the controller needs: the id for the cookie, and the response body. */
-    public record Started(String registrationId, RegistrationAccepted response) {
-    }
-
     /** Step 1. Nothing is written to MongoDB here. */
-    public Started register(RegisterRequest request) {
+    public RegistrationStarted register(RegisterRequest request) {
         UniversityIdentity identity = identify(request.email(), request.accountType());
         referenceData.requireActive(identity);
 
@@ -147,7 +144,7 @@ public class RegistrationService {
     }
 
     private BusinessException verificationFailed(VerificationResult result) {
-        if (result.outcome() == VerificationResult.Outcome.WRONG_CODE && result.attemptsLeft() > 0) {
+        if (result.outcome() == VerificationOutcome.WRONG_CODE && result.attemptsLeft() > 0) {
             return new BusinessException(ErrorCode.VERIFICATION_FAILED,
                     "Wrong code. " + result.attemptsLeft() + " attempts left.",
                     Map.of("attemptsLeft", result.attemptsLeft()));
@@ -171,8 +168,8 @@ public class RegistrationService {
         }
     }
 
-    private Started started(String registrationId, String email) {
-        return new Started(registrationId, accepted(email));
+    private RegistrationStarted started(String registrationId, String email) {
+        return new RegistrationStarted(registrationId, accepted(email));
     }
 
     private RegistrationAccepted accepted(String email) {

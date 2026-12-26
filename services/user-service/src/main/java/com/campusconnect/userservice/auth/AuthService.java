@@ -1,10 +1,12 @@
 package com.campusconnect.userservice.auth;
 
+import com.campusconnect.userservice.auth.accesstoken.AccessToken;
 import com.campusconnect.userservice.auth.accesstoken.AccessTokenIssuer;
 import com.campusconnect.userservice.auth.dto.AuthResponse;
 import com.campusconnect.userservice.auth.dto.LoginRequest;
 import com.campusconnect.userservice.auth.refreshtoken.RefreshTokenService;
-import com.campusconnect.userservice.auth.refreshtoken.RefreshTokenService.IssuedRefreshToken;
+import com.campusconnect.userservice.auth.refreshtoken.IssuedRefreshToken;
+import com.campusconnect.userservice.auth.refreshtoken.RefreshTokenRotation;
 import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.user.User;
@@ -42,11 +44,7 @@ public class AuthService {
     private final UniversityEmailPolicy emailPolicy;
     private final UniversityProperties university;
 
-    /** What the controller needs: the response body, and the refresh token for the cookie. */
-    public record SignedIn(AuthResponse response, IssuedRefreshToken refreshToken) {
-    }
-
-    public SignedIn login(LoginRequest request) {
+    public SignInResult login(LoginRequest request) {
         // Not a student, faculty or admin address: no account can exist, so don't even look (SRS R1.4).
         if (!isUniversityAddress(request.email())) {
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
@@ -72,8 +70,8 @@ public class AuthService {
     }
 
     /** @param refreshToken from the {@code cc_refresh} cookie; {@code null} if there was none */
-    public SignedIn refresh(String refreshToken) {
-        RefreshTokenService.Rotation rotation = refreshTokens.rotate(refreshToken);
+    public SignInResult refresh(String refreshToken) {
+        RefreshTokenRotation rotation = refreshTokens.rotate(refreshToken);
 
         // The account may have been disabled or deleted since the session started.
         User user = users.findByIdAndDeletedFalse(rotation.userId()).orElse(null);
@@ -85,7 +83,7 @@ public class AuthService {
     }
 
     /** A new session (refresh token + access token) for a user who has just proved who they are. */
-    public SignedIn startNewSession(User user) {
+    public SignInResult startNewSession(User user) {
         return signIn(user, refreshTokens.startSession(user.getId()));
     }
 
@@ -111,10 +109,10 @@ public class AuthService {
         }
     }
 
-    private SignedIn signIn(User user, IssuedRefreshToken refreshToken) {
-        AccessTokenIssuer.AccessToken accessToken = accessTokens.issue(user, refreshToken.sessionId());
+    private SignInResult signIn(User user, IssuedRefreshToken refreshToken) {
+        AccessToken accessToken = accessTokens.issue(user, refreshToken.sessionId());
         AuthResponse body = new AuthResponse(accessToken.value(), "Bearer",
                 accessToken.validFor().toSeconds(), userMapper.toResponse(user));
-        return new SignedIn(body, refreshToken);
+        return new SignInResult(body, refreshToken);
     }
 }

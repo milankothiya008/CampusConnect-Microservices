@@ -7,7 +7,7 @@ import org.mapstruct.MappingConstants;
 import org.mapstruct.ReportingPolicy;
 
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
-interface ReferenceDataMapper {
+interface DepartmentBatchMapper {
 
     DepartmentResponse toResponse(Department department);
 

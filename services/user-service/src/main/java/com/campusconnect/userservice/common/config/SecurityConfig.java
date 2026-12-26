@@ -23,16 +23,15 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    /** Endpoints a visitor must reach without a (valid) access token. */
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/auth/register",
             "/api/v1/auth/verify-email",
             "/api/v1/auth/resend-verification",
             "/api/v1/auth/login",
-            "/api/v1/auth/refresh",       // the access token has usually expired by then
-            "/api/v1/auth/logout",        // must work even with an expired access token
-            "/api/v1/auth/password-reset/**", // forgot password: the user can't sign in
-            "/.well-known/jwks.json",     // our public keys, for other services
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/logout",
+            "/api/v1/auth/password-reset/**",
+            "/.well-known/jwks.json",
             "/actuator/health",
             "/actuator/health/**"
     };
@@ -48,21 +47,15 @@ public class SecurityConfig {
         }
         RequestMatcher publicEndpoints = new OrRequestMatcher(publicPaths);
         http
-                // No server-side sessions: every request carries its own proof, so any instance can serve it (F01 D16).
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // CSRF = another website making the browser send our cookies. Every endpoint that reads or changes
-                // user data needs a bearer token, which a browser never adds by itself. The cookie-only endpoints
-                // (/refresh, /logout) give another site nothing: it can't read the answer (F02 D9).
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicEndpoints).permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
-                // Spring Security's standard resource server checks "Authorization: Bearer <JWT>" on every
-                // request, with the JwtDecoder from auth.accesstoken.AccessTokenConfig (F02 D2).
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
-                        .bearerTokenResolver(ignoreTokensOn(publicEndpoints))
+                        .bearerTokenResolver(ignoreTokensOnPublicEndpoints(publicEndpoints))
                         .authenticationEntryPoint(securityErrorHandler)
                         .accessDeniedHandler(securityErrorHandler))
                 .exceptionHandling(errors -> errors
@@ -71,15 +64,11 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /**
-     * Public endpoints ignore the Authorization header. Otherwise an expired token that the client sends
-     * out of habit would make even {@code /refresh} answer 401, the one call meant to fix that.
-     */
-    private static BearerTokenResolver ignoreTokensOn(RequestMatcher publicEndpoints) {
+    private static BearerTokenResolver ignoreTokensOnPublicEndpoints(RequestMatcher publicEndpoints) {
         DefaultBearerTokenResolver standard = new DefaultBearerTokenResolver();
         return request -> {
             if (publicEndpoints.matches(request)) {
-                return null; // as if no token was sent
+                return null;
             }
             return standard.resolve(request);
         };

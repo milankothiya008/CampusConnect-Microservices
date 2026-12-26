@@ -17,10 +17,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Profile photos through signed Cloudinary uploads (SRS R1.8, S6). Cloudinary itself is never called. */
 class AvatarTest extends AccountTestSupport {
 
-    private static final String SECRET = "test-cloudinary-secret"; // app.cloudinary.api-secret in the tests
+    private static final String SECRET = "test-cloudinary-secret";
     private static final long VERSION = 1712345678L;
 
     @Test
@@ -40,7 +39,7 @@ class AvatarTest extends AccountTestSupport {
         Map<String, String> returned = JsonPath.read(body, "$.data.fields");
         Map<String, String> fields = new TreeMap<>(returned);
         String signature = fields.remove("signature");
-        fields.remove("api_key"); // Cloudinary doesn't sign the key itself
+        fields.remove("api_key");
         assertThat(signature).isEqualTo(CloudinarySigner.sign(fields, SECRET));
         assertThat(body).doesNotContain(SECRET);
     }
@@ -85,7 +84,6 @@ class AvatarTest extends AccountTestSupport {
         assertThat(imageStorage.deleted()).containsExactly("campusconnect/avatars/" + student.getId());
     }
 
-    /** What Cloudinary puts in its upload response (https://cloudinary.com/documentation/response_signatures). */
     private static String cloudinarySignature(String publicId, long version) {
         return Hashing.sha1Hex("public_id=" + publicId + "&version=" + version + SECRET);
     }

@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The signed-in user's own account. "me" comes from the token, so nobody can ask for someone else's. */
 @RestController
 @RequestMapping("/api/v1/users/me")
 @RequiredArgsConstructor
@@ -24,7 +23,6 @@ public class UserController {
         return ApiResponse.of("Profile loaded.", userService.getMyProfile());
     }
 
-    /** PATCH, not PUT: only the fields present in the body change. */
     @PatchMapping
     public ApiResponse<UserResponse> updateMyProfile(@Valid @RequestBody UpdateProfileRequest request) {
         return ApiResponse.of("Profile updated.", userService.updateMyProfile(request));

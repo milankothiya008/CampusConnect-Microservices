@@ -15,20 +15,13 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/**
- * Creates the one admin account on the first start (F04 D1). Nobody can register as admin.
- *
- * <p>Safe to run on every start and on several instances at once: an existing account is never changed
- * (so a restart doesn't reset a password the admin has since changed), and if two instances insert at the
- * same moment, the unique email index lets only one win.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class AdminAccountSeeder implements ApplicationRunner {
 
     private static final int MIN_PASSWORD_LENGTH = 12;
-    private static final int MAX_PASSWORD_LENGTH = 72; // BCrypt's limit (F01 D15)
+    private static final int MAX_PASSWORD_LENGTH = 72;
 
     private final UserRepository users;
     private final UniversityProperties university;
@@ -40,7 +33,7 @@ public class AdminAccountSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         String email = Emails.normalize(university.adminEmail());
         if (users.existsByEmail(email)) {
-            return; // created on an earlier start
+            return;
         }
 
         String password = admin.initialPassword();
@@ -49,7 +42,6 @@ public class AdminAccountSeeder implements ApplicationRunner {
             return;
         }
         if (password.length() < MIN_PASSWORD_LENGTH || password.length() > MAX_PASSWORD_LENGTH) {
-            // Fail fast: a weak admin password must not reach production.
             throw new IllegalStateException("ADMIN_INITIAL_PASSWORD must be "
                     + MIN_PASSWORD_LENGTH + "-" + MAX_PASSWORD_LENGTH + " characters");
         }

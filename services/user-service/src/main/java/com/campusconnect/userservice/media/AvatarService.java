@@ -16,24 +16,13 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * Profile photos (SRS R1.8, S6), in three steps (F05 D3):
- * <ol>
- *   <li>we sign an upload ticket;</li>
- *   <li>the browser uploads the image straight to Cloudinary: the file never passes through our service;</li>
- *   <li>the browser sends us Cloudinary's signed answer, and we save the photo's URL.</li>
- * </ol>
- */
 @Service
 @RequiredArgsConstructor
 public class AvatarService {
 
-    /** Every user has one fixed public id: a new photo replaces the old one, and nobody can write another's. */
     static final String FOLDER = "campusconnect/avatars/";
     private static final String ALLOWED_FORMATS = "jpg,png,webp";
-    /** Cloudinary scales the image down to at most 1024 x 1024 before storing it. */
     private static final String INCOMING_TRANSFORMATION = "c_limit,h_1024,w_1024";
-    /** What profiles show: 256 x 256 around the face, in the best format and quality for each browser. */
     private static final String DISPLAY_TRANSFORMATION = "c_fill,g_face,h_256,w_256/f_auto,q_auto";
     private static final long TICKET_VALIDITY_SECONDS = 3600;
 
@@ -62,7 +51,6 @@ public class AvatarService {
         return new AvatarUploadTicket(uploadUrl, fields, TICKET_VALIDITY_SECONDS);
     }
 
-    /** Saves the photo, once Cloudinary's signature proves that it was uploaded for this user. */
     public UserResponse confirmUpload(ConfirmAvatarRequest request) {
         requireConfigured();
         User user = currentUser.getCurrentUser();
@@ -72,7 +60,6 @@ public class AvatarService {
             throw new BusinessException(ErrorCode.INVALID_UPLOAD);
         }
 
-        // The version in the URL changes with every upload, so browsers and the CDN never show an old photo.
         String avatarUrl = "https://res.cloudinary.com/" + cloudinary.cloudName() + "/image/upload/"
                 + DISPLAY_TRANSFORMATION + "/v" + request.version() + "/" + publicId;
         users.setAvatarUrl(user.getId(), avatarUrl);

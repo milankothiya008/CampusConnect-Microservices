@@ -78,7 +78,7 @@ Department and batch come from the email address, which never changes, so they c
 
   | Part | Job |
   |---|---|
-  | user-service | **Signs** tokens (private key) · **publishes** the public key (JWKS) · **writes** `auth:ended-session:<sid>` when a session ends (`EndedSessions.addAll`) |
+  | user-service | **Signs** tokens (private key) · **publishes** the public key (JWKS) · **writes** `auth:ended-session:<sid>` when a session ends (`EndedSessionStore.markEnded`) |
   | API gateway (F07) | Checks the JWT, then **reads** `auth:ended-session:<sid>` once per incoming request (reactive Redis client). An ended session gets 401 in our error format. |
   | Every service, user-service too | Checks signature, `exp`, `iss`, `aud` with the public key, locally. No Redis. |
 
@@ -128,7 +128,7 @@ auth/
     ├── RefreshToken      document; Instant times; TTL index
     ├── RefreshTokenRepository
     ├── RefreshTokenService  start · rotate · end session · end all sessions
-    └── EndedSessions     writes the Redis list of ended sessions; the gateway reads it (D10)
+    └── EndedSessionStore     writes the Redis list of ended sessions; the gateway reads it (D10)
 common/web/CookieSettings   shared by cc_reg and cc_refresh
 common/text/Hashing         SHA-256 hex
 ```

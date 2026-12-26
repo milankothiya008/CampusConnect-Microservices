@@ -10,10 +10,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Other people, for any signed-in user. {@code /api/v1/users/me} is {@link UserController}: Spring prefers
- * the exact path "me" over the {@code {userId}} pattern.
- */
 @RestController
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
@@ -21,7 +17,6 @@ public class PeopleController {
 
     private final PeopleService peopleService;
 
-    /** {@code ?name=pat} finds "Asha Patel" and "Priya Patil". */
     @GetMapping
     public ApiResponse<PageResponse<PublicProfileResponse>> search(
             @RequestParam(required = false) String name,

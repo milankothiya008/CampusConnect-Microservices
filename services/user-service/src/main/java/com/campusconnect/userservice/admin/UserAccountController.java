@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** User accounts, for the admin only (every {@code /api/v1/admin/**} path needs the ADMIN role). */
 @RestController
 @RequestMapping("/api/v1/admin/users")
 @RequiredArgsConstructor
@@ -30,7 +29,6 @@ public class UserAccountController {
         return ApiResponse.of("Accounts loaded.", userAccountService.search(search, page, size));
     }
 
-    /** A sub-resource for the status: a clear, separate action that is audited (not a generic "edit user"). */
     @PatchMapping("/{userId}/status")
     public ApiResponse<UserAccountResponse> changeStatus(@PathVariable String userId,
                                                          @Valid @RequestBody ChangeAccountStatusRequest request) {

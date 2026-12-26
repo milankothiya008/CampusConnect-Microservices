@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Faculty addresses: {@code <first name>.<department>}, e.g. {@code mrudang.ce}. */
 @Component
 public class FacultyEmailRule implements UniversityEmailRule {
 

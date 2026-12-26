@@ -14,22 +14,10 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.time.Year;
 
-/**
- * Makes sure the configured departments and the recent batches exist, every time the service starts.
- *
- * <p>Safe to run again and again, and on several instances at the same moment:
- * <ul>
- *   <li>"upsert" inserts a department only if its code is missing;</li>
- *   <li>{@code setOnInsert} never overwrites an existing document, so if an admin deactivates a
- *       department, a restart doesn't switch it back on;</li>
- *   <li>if two instances insert the same code at once, the unique index lets one win and the other
- *       gets a {@link DuplicateKeyException}, which simply means "already there".</li>
- * </ul>
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-class ReferenceDataSeeder implements ApplicationRunner {
+class DepartmentBatchSeeder implements ApplicationRunner {
 
     private final UniversityProperties properties;
     private final MongoTemplate mongoTemplate;
@@ -40,7 +28,6 @@ class ReferenceDataSeeder implements ApplicationRunner {
             insertIfMissing(Department.class, department.code(), "name", department.name());
         }
 
-        // The last N admission years, e.g. 2021-2026 in 2026.
         int currentYear = Year.now().getValue();
         for (int offset = 0; offset < properties.activeBatchYears(); offset++) {
             String code = String.format("%02d", (currentYear - offset) % 100);
@@ -58,7 +45,6 @@ class ReferenceDataSeeder implements ApplicationRunner {
         try {
             mongoTemplate.upsert(Query.query(Criteria.where("code").is(code)), insertOnly, type);
         } catch (DuplicateKeyException alreadyInsertedByAnotherInstance) {
-            // Nothing to do: the document exists, which is all we wanted.
         }
     }
 }

@@ -13,14 +13,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-/**
- * Base class for tests that start the whole service against real MongoDB and Redis.
- *
- * <p>The {@code test} profile skips the config server (see application.yaml): tests must not depend on
- * another running service.
- * Every test starts from an empty Redis and empty users, refresh_tokens and audit_events collections,
- * so tests can't affect each other.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")

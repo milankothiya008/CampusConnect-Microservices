@@ -13,30 +13,19 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Writes and reads the audit log (SRS S12). Every feature calls {@link #record} right after it has made
- * an important change.
- *
- * <p>The entry is written after the change, without a transaction. If the service crashed between the two,
- * the change would be done but not logged; F09 (outbox) will make this exact. Until then, it's the simple
- * and usual trade-off.
- */
 @Service
 @RequiredArgsConstructor
 public class AuditLog {
 
-    /** The actor of changes nobody made by hand, such as the admin account created at startup. */
     public static final String SYSTEM = "system";
 
     private final AuditEventRepository events;
     private final AuditEventMapper mapper;
 
-    /** A change with no "before" and "after" worth writing down, e.g. "password reset". */
     public void record(String actorId, AuditAction action, AuditTargetType targetType, String targetId) {
         recordChange(actorId, action, targetType, targetId, null, null);
     }
 
-    /** A change from one state to another, e.g. an account going from "active" to "inactive". */
     public void recordChange(String actorId, AuditAction action, AuditTargetType targetType, String targetId,
                              String fromState, String toState) {
         AuditEvent event = AuditEvent.builder()
@@ -51,8 +40,7 @@ public class AuditLog {
         events.insert(event);
     }
 
-    /** Newest first. {@code targetId} {@code null} means every entry. */
-    public PageResponse<AuditEventResponse> find(String targetId, int page, int size) {
+    public PageResponse<AuditEventResponse> findEvents(String targetId, int page, int size) {
         PageRequest request = Paging.of(page, size, Sort.by(Sort.Direction.DESC, "occurredAt"));
         Page<AuditEvent> found;
         if (targetId == null || targetId.isBlank()) {

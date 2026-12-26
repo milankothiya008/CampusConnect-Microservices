@@ -311,7 +311,7 @@ com.campusconnect.userservice
 │   │              UniversityIdentity (record)         role, departmentCode, batchCode
 │   ├── Department, DepartmentRepository
 │   ├── Batch, BatchRepository
-│   └── ReferenceDataSeeder                            idempotent upsert of depts, batches, admin
+│   └── DepartmentBatchSeeder                            idempotent upsert of depts, batches, admin
 ├── user
 │   ├── User                                           rich entity with User.register(...) (D14)
 │   ├── Role (enum)                                    STUDENT, FACULTY, ADMIN (D2)

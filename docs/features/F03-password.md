@@ -32,7 +32,7 @@ Compare with D1, D2, D3 and D4.
 - Why: (a) lets anyone test which emails are registered.
 - How:
   - The code's subject is `sha256(email)`, not the user id, so an unknown email gets the same Redis keys, the same 60 s resend limit and the same 5-per-hour cap.
-  - For an unknown or deactivated account, `reserveSend` applies the limits and sends nothing.
+  - For an unknown or deactivated account, `checkAndRecordSend` applies the limits and sends nothing.
   - `verify` has one error for every failure, with no "attempts left" detail.
 - Trade-off: a user who typed the wrong email just sees nothing arrive.
 

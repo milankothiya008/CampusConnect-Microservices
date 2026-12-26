@@ -6,17 +6,9 @@ import org.springframework.context.annotation.Bean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
 
-/**
- * Starts real MongoDB and Redis in Docker for the tests.
- *
- * <p>{@code @ServiceConnection} hands each container's host and port to Spring Boot, so no connection
- * settings are needed. Real servers, not in-memory fakes: unique indexes and Lua scripts behave exactly
- * as in production.
- */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
-    /** A replica set, the same as MongoDB Atlas, so tests run against what production runs. */
     @Bean
     @ServiceConnection
     MongoDBContainer mongoContainer() {

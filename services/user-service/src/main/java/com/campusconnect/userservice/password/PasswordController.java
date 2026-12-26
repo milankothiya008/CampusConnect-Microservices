@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Forgot password (public) and change password (signed in). HTTP only; the rules are in {@link PasswordService}. */
 @RestController
 @RequiredArgsConstructor
 public class PasswordController {
@@ -26,7 +25,6 @@ public class PasswordController {
     private final PasswordService passwordService;
     private final RefreshCookie refreshCookie;
 
-    /** 202 for every email: the same answer whether or not an account exists (SRS S10). */
     @PostMapping("/api/v1/auth/password-reset/request")
     public ResponseEntity<ApiResponse<ResetCodeSent>> requestReset(@Valid @RequestBody PasswordResetRequest request) {
         ResetCodeSent sent = passwordService.requestReset(request);
@@ -45,7 +43,6 @@ public class PasswordController {
         return ApiResponse.of("Password changed. Sign in with your new password.", null);
     }
 
-    /** Returns a new session (body + cookie) like login, because every old session has just ended. */
     @PostMapping("/api/v1/users/me/password")
     public ResponseEntity<ApiResponse<AuthResponse>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
         SignInResult signedIn = passwordService.changePassword(request);

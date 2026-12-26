@@ -6,11 +6,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The rule only ever sees the local part, already trimmed and lower case. Upper case, spaces and the wrong
- * domain are the job of {@link UniversityEmailPolicy}, so those cases are tested in {@link UniversityEmailPolicyTest}:
- * each class is tested for exactly its own responsibility.
- */
 class StudentEmailRuleTest {
 
     private final StudentEmailRule rule = new StudentEmailRule();
@@ -20,8 +15,8 @@ class StudentEmailRuleTest {
             "24ceuog001, 24, CE",
             "26cedmo006, 26, CE",
             "23itabc123, 23, IT",
-            "25mbaxyz010, 25, MBA",   // 3-letter department
-            "24ictdabc999, 24, ICTD", // 4-letter department: the longest allowed
+            "25mbaxyz010, 25, MBA",
+            "24ictdabc999, 24, ICTD",
             "21chpqr000, 21, CH",
             "00eeabc001, 00, EE"
     })
@@ -31,17 +26,17 @@ class StudentEmailRuleTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "mrudang.ce",       // faculty format
-            "24cuog001",        // 1-letter department
-            "24abcdeuog001",    // 5-letter department
-            "24ceuo001",        // identity has only 2 letters
-            "24ceuog01",        // roll number too short
-            "24ceuog0001",      // roll number too long
-            "2ceuog001",        // batch has only 1 digit
-            "ceuog001",         // no batch
-            "24ceu0g001",       // digit inside the letters
-            "24ce.uog001",      // punctuation
-            "24ceuog001x",      // trailing character
+            "mrudang.ce",
+            "24cuog001",
+            "24abcdeuog001",
+            "24ceuo001",
+            "24ceuog01",
+            "24ceuog0001",
+            "2ceuog001",
+            "ceuog001",
+            "24ceu0g001",
+            "24ce.uog001",
+            "24ceuog001x",
             ""
     })
     void rejectsEverythingElse(String localPart) {

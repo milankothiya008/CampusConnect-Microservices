@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** Same shape as {@link DepartmentController}, for batches. */
 @RestController
 @RequiredArgsConstructor
 public class BatchController {

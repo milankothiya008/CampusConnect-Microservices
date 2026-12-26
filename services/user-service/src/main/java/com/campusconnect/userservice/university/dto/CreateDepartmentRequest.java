@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Size;
 import java.util.Locale;
 
 public record CreateDepartmentRequest(
-        /* 2-4 letters: the part of a university email that names the department (e.g. 24ceuog001). */
         @NotBlank(message = "Enter the department code")
         @Pattern(regexp = "^[A-Za-z]{2,4}$", message = "The code must be 2-4 letters, e.g. CE")
         String code,

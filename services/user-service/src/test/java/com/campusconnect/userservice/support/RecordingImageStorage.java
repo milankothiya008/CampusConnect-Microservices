@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Primary;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** A fake image store: remembers what would have been deleted, and never calls Cloudinary. */
 public class RecordingImageStorage implements ImageStorage {
 
     private final List<String> deleted = new CopyOnWriteArrayList<>();

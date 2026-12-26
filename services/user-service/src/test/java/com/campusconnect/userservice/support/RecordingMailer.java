@@ -13,13 +13,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * A fake mail adapter: instead of sending email, it remembers what would have been sent,
- * so a test can read "the code in the inbox".
- *
- * <p>This is the payoff of the port/adapter design (F01 decision D10): swapping SMTP for this fake
- * needs no change in any business class.
- */
 public class RecordingMailer implements VerificationCodeSender, ExistingAccountNotifier {
 
     private final Map<String, List<String>> codesByEmail = new ConcurrentHashMap<>();
@@ -36,7 +29,6 @@ public class RecordingMailer implements VerificationCodeSender, ExistingAccountN
         registrationAttemptNotices.add(email);
     }
 
-    /** Every code sent to this inbox, oldest first. */
     public List<String> codesFor(String email) {
         return List.copyOf(codesByEmail.getOrDefault(email, List.of()));
     }
@@ -61,7 +53,6 @@ public class RecordingMailer implements VerificationCodeSender, ExistingAccountN
     @TestConfiguration(proxyBeanMethods = false)
     public static class Config {
 
-        /** {@code @Primary}: wins over the real SmtpMailer wherever a sender or notifier is injected. */
         @Bean
         @Primary
         RecordingMailer recordingMailer() {

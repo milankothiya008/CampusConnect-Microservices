@@ -10,7 +10,6 @@ import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The admin manages accounts (SRS R2.3). */
 class UserAccountAdminTest extends AccountTestSupport {
 
     @Test
@@ -24,9 +23,9 @@ class UserAccountAdminTest extends AccountTestSupport {
                 .andExpect(jsonPath("$.data.items[*].name", contains("Asha Patel")));
         getAs(admin, "/api/v1/admin/users?search=24itu")
                 .andExpect(jsonPath("$.data.items[*].name", contains("Ravi Shah")));
-        getAs(admin, "/api/v1/admin/users?search=.*") // searched as text, not as a pattern
+        getAs(admin, "/api/v1/admin/users?search=.*")
                 .andExpect(jsonPath("$.data.totalItems").value(0));
-        getAs(admin, "/api/v1/admin/users?page=0&size=2") // sorted by name; the admin counts too
+        getAs(admin, "/api/v1/admin/users?page=0&size=2")
                 .andExpect(jsonPath("$.data.items[*].name", contains("Asha Patel", "CampusConnect Admin")))
                 .andExpect(jsonPath("$.data.items[0].phone").doesNotExist())
                 .andExpect(jsonPath("$.data.totalItems").value(4))
@@ -45,12 +44,12 @@ class UserAccountAdminTest extends AccountTestSupport {
                 .andExpect(jsonPath("$.message").value("Account deactivated."))
                 .andExpect(jsonPath("$.data.active").value(false));
 
-        assertThat(sessionEnded(session.accessToken())).isTrue(); // the gateway refuses the token at once
-        profile(session.accessToken())                           // and user-service refuses the account itself
+        assertThat(sessionEnded(session.accessToken())).isTrue();
+        profile(session.accessToken())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"));
         refresh(session.refreshCookie()).andExpect(status().isUnauthorized());
-        login(EMAIL, PASSWORD) // the right password: the user is told why
+        login(EMAIL, PASSWORD)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"))
                 .andExpect(jsonPath("$.message").value("This account has been deactivated. Contact the university admin."));
@@ -68,12 +67,12 @@ class UserAccountAdminTest extends AccountTestSupport {
         User student = createStudent();
 
         changeStatus(admin, student.getId(), false).andExpect(status().isOk());
-        changeStatus(admin, student.getId(), false).andExpect(status().isOk()); // already inactive
+        changeStatus(admin, student.getId(), false).andExpect(status().isOk());
         changeStatus(admin, student.getId(), true).andExpect(jsonPath("$.data.active").value(true));
 
         login(EMAIL, PASSWORD).andExpect(status().isOk());
         assertThat(auditActionsFor(student.getId())).containsExactly("ACCOUNT_DEACTIVATED", "ACCOUNT_ACTIVATED");
-        getAs(admin, "/api/v1/admin/audit-events?targetId=" + student.getId()) // newest first
+        getAs(admin, "/api/v1/admin/audit-events?targetId=" + student.getId())
                 .andExpect(jsonPath("$.data.items[*].action", contains("ACCOUNT_ACTIVATED", "ACCOUNT_DEACTIVATED")));
     }
 
@@ -99,7 +98,7 @@ class UserAccountAdminTest extends AccountTestSupport {
         getAs(admin, "/api/v1/admin/users?page=abc")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"));
-        getAs(admin, "/api/v1/admin/users?size=100000") // capped instead of loading everything
+        getAs(admin, "/api/v1/admin/users?size=100000")
                 .andExpect(jsonPath("$.data.size").value(100));
     }
 

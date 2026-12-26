@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The signed-in user's profile photo. */
 @RestController
 @RequestMapping("/api/v1/users/me/avatar")
 @RequiredArgsConstructor
@@ -21,7 +20,6 @@ public class AvatarController {
 
     private final AvatarService avatarService;
 
-    /** POST: every call creates a new signature, so it is neither "safe" nor cacheable like a GET. */
     @PostMapping("/upload-ticket")
     public ApiResponse<AvatarUploadTicket> createUploadTicket() {
         return ApiResponse.of("Upload the photo to uploadUrl with these fields.", avatarService.createUploadTicket());

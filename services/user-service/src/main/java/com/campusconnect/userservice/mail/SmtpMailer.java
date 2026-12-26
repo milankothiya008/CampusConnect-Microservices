@@ -14,16 +14,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 
-/**
- * The SMTP "adapter" behind the business code's ports (F01 decision D10). It is the only class that
- * knows email is sent over SMTP.
- *
- * <p>{@code @Async}: each method returns immediately and the email is sent on the mail thread pool
- * ({@link AsyncConfig}), so a slow or failing mail server never slows down or breaks a request.
- * A failure is logged; the user can ask for a new code.
- *
- * <p>Package-private on purpose: no class outside {@code mail} can depend on it directly.
- */
 @Slf4j
 @Component
 class SmtpMailer implements VerificationCodeSender, ExistingAccountNotifier {
@@ -65,13 +55,13 @@ class SmtpMailer implements VerificationCodeSender, ExistingAccountNotifier {
 
     private void send(String to, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(from); // without a From header, mail filters treat the message as spam
+        message.setFrom(from);
         message.setTo(to);
         message.setSubject(subject);
         message.setText(text);
         try {
             mailSender.send(message);
-            log.info("Email sent: {}", subject); // never log the recipient's code
+            log.info("Email sent: {}", subject);
         } catch (MailException e) {
             log.error("Email could not be sent: {}", subject, e);
         }

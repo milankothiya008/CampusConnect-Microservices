@@ -14,10 +14,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Departments and batches, managed by the admin (SRS R2.1). */
-class ReferenceDataAdminTest extends AccountTestSupport {
+class DepartmentBatchAdminTest extends AccountTestSupport {
 
-    /** Codes no seed uses, removed after each test so the seeded data stays as it was. */
     private static final String DEPARTMENT = "ZZ";
     private static final String BATCH = "99";
 
@@ -33,7 +31,7 @@ class ReferenceDataAdminTest extends AccountTestSupport {
 
         postAs(admin, "/api/v1/admin/departments", "{\"code\": \"zz\", \"name\": \"Zoology\"}")
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.code").value(DEPARTMENT)) // stored in upper case
+                .andExpect(jsonPath("$.data.code").value(DEPARTMENT))
                 .andExpect(jsonPath("$.data.active").value(true));
 
         createStudent();

@@ -12,19 +12,10 @@ spring:
           uri: ${CONFIG_GIT_URI:https://github.com/milankothiya008/CampusConnect_config.git}
           default-label: main
           clone-on-start: true
-          # Needed only when the config repository is private (GitHub personal access token).
           username: ${CONFIG_GIT_USERNAME:}
           password: ${CONFIG_GIT_TOKEN:}
 
-# No encrypt.key here on purpose: secrets are no longer stored in the config repository at all.
-# Each service reads them from environment variables (see services/*/.env.example).
-
 ---
-# Local development: run with SPRING_PROFILES_ACTIVE=native to serve the files of your local
-# config folder directly, including changes you haven't committed or pushed yet.
-#
-# Don't point the git backend (CONFIG_GIT_URI) at your working copy instead: the git backend treats
-# the repository as its own cache and hard-resets it to origin, which throws away local commits.
 spring:
   config:
     activate:

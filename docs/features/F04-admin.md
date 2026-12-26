@@ -64,4 +64,4 @@ Compare with D1–D4.
 ## 3. Tests (11)
 - `AdminAccountTest` (2): created once, a restart keeps the changed password, audit entry; students get 403, anonymous gets 401.
 - `UserAccountAdminTest` (5): search by name and email in any case, `.*` finds nothing, paging, no phone; deactivate → old access token 401 at once + refresh 401 + login with the right password 403 `ACCOUNT_DISABLED` + audit; reactivate, a repeat is a no-op, audit endpoint newest first; admin can't be deactivated; 404, missing `active`, `page=abc` → `INVALID_PARAMETER`, size capped at 100.
-- `ReferenceDataAdminTest` (4): create + visible to students + audit; duplicate, bad codes, unknown code; inactive department blocks registration but not its members; batches.
+- `DepartmentBatchAdminTest` (4): create + visible to students + audit; duplicate, bad codes, unknown code; inactive department blocks registration but not its members; batches.

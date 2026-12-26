@@ -43,7 +43,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** F02 as a client uses it: sign in, use the API, renew the session, sign out. */
 class AuthFlowTest extends AccountTestSupport {
 
     private static final int SEVEN_DAYS = (int) Duration.ofDays(7).toSeconds();
@@ -61,7 +60,7 @@ class AuthFlowTest extends AccountTestSupport {
                 .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.data.expiresInSeconds").value(900))
                 .andExpect(jsonPath("$.data.user.email").value(EMAIL))
-                .andExpect(jsonPath("$.data.refreshToken").doesNotExist()) // only in the cookie
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
                 .andExpect(cookie().httpOnly(RefreshCookie.NAME, true))
                 .andExpect(cookie().path(RefreshCookie.NAME, "/api/v1/auth"))
                 .andExpect(cookie().sameSite(RefreshCookie.NAME, "Lax"))
@@ -75,18 +74,17 @@ class AuthFlowTest extends AccountTestSupport {
         Jwt token = jwtDecoder.decode(signIn().accessToken());
 
         assertThat(token.getHeaders()).containsEntry("alg", "RS256").containsEntry("kid", "test-key").containsEntry("typ", "JWT");
-        // A URN, not a URL: read it as a string (Jwt.getIssuer() expects a URL and would throw).
         assertThat(token.getClaimAsString("iss")).isEqualTo("urn:campusconnect:user-service");
         assertThat(token.getAudience()).containsExactly("campusconnect-api");
         assertThat(token.getSubject()).isEqualTo(student.getId());
         assertThat(token.getClaimAsString("role")).isEqualTo("STUDENT");
         assertThat(token.getClaimAsString("department")).isEqualTo("CE");
         assertThat(token.getClaimAsString("batch")).isEqualTo("24");
-        assertThat(token.getClaimAsString("sid")) // the session: what sign-out ends
+        assertThat(token.getClaimAsString("sid"))
                 .isEqualTo(mongo.getCollection("refresh_tokens").find().first().getString("session_id"));
-        assertThat(token.getId()).isNull(); // no jti: nothing needs one
+        assertThat(token.getId()).isNull();
         assertThat(Duration.between(token.getIssuedAt(), token.getExpiresAt())).isEqualTo(Duration.ofMinutes(15));
-        assertThat(token.getClaims()).doesNotContainKeys("email", "name"); // anyone holding a JWT can read it
+        assertThat(token.getClaims()).doesNotContainKeys("email", "name");
     }
 
     @Test
@@ -105,13 +103,12 @@ class AuthFlowTest extends AccountTestSupport {
     void onlyTheRightPasswordRevealsThatAnAccountIsDeactivated() throws Exception {
         User student = createStudent();
         String accessToken = signIn().accessToken();
-        setActive(student, false); // directly in the database: the session is still open
+        setActive(student, false);
 
         login(EMAIL, "wrong-password").andExpect(jsonPath("$.errorCode").value("INVALID_CREDENTIALS"));
         login(EMAIL, PASSWORD)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"));
-        // Even with a session still open, user-service refuses a deactivated account at once.
         profile(accessToken)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"));
@@ -120,7 +117,7 @@ class AuthFlowTest extends AccountTestSupport {
     @Test
     void aPasswordHashFromBeforeF01IsUpgradedAtSignIn() throws Exception {
         User student = createStudent();
-        String legacyHash = new BCryptPasswordEncoder().encode(PASSWORD); // no "{bcrypt}" prefix
+        String legacyHash = new BCryptPasswordEncoder().encode(PASSWORD);
         mongo.updateFirst(Query.query(Criteria.where("_id").is(student.getId())),
                 new Update().set("password_hash", legacyHash), User.class);
 
@@ -137,7 +134,6 @@ class AuthFlowTest extends AccountTestSupport {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value("INVALID_CREDENTIALS"));
 
-        // Refused before the attempt counter: such an address can't lock anything.
         assertThat(redis.hasKey("login:attempts:" + Hashing.sha256Hex("someone@gmail.com"))).isFalse();
     }
 
@@ -157,7 +153,6 @@ class AuthFlowTest extends AccountTestSupport {
         refresh(first.refreshCookie())
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value("INVALID_REFRESH_TOKEN"));
-        // Within the grace period that is treated as a second tab, so the session itself goes on.
         refresh(second.refreshCookie()).andExpect(status().isOk());
     }
 
@@ -184,15 +179,13 @@ class AuthFlowTest extends AccountTestSupport {
                 .andExpect(status().isNoContent())
                 .andExpect(cookie().maxAge(RefreshCookie.NAME, 0));
 
-        refresh(session.refreshCookie()).andExpect(status().isUnauthorized()); // no new access token, ever
-        assertThat(sessionEnded(session.accessToken())).isTrue();              // the gateway refuses the current one
+        refresh(session.refreshCookie()).andExpect(status().isUnauthorized());
+        assertThat(sessionEnded(session.accessToken())).isTrue();
         assertThat(sessionEnded(otherDevice.accessToken())).isFalse();
         refresh(otherDevice.refreshCookie()).andExpect(status().isOk());
 
-        // Redis forgets the ended session once its last access token would have expired anyway (15 min + 60 s).
         String sessionId = jwtDecoder.decode(session.accessToken()).getClaimAsString("sid");
         assertThat(redis.getExpire("auth:ended-session:" + sessionId)).isBetween(950L, 960L);
-        // Signing out twice, or without a cookie, is not an error.
         mvc.perform(post("/api/v1/auth/logout").cookie(session.refreshCookie())).andExpect(status().isNoContent());
         mvc.perform(post("/api/v1/auth/logout")).andExpect(status().isNoContent());
     }
@@ -220,14 +213,14 @@ class AuthFlowTest extends AccountTestSupport {
         mvc.perform(get("/.well-known/jwks.json"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("max-age=300")))
-                .andExpect(jsonPath("$.success").doesNotExist()) // the RFC 7517 format, not our envelope
+                .andExpect(jsonPath("$.success").doesNotExist())
                 .andExpect(jsonPath("$.keys.length()").value(1))
                 .andExpect(jsonPath("$.keys[0].kid").value("test-key"))
                 .andExpect(jsonPath("$.keys[0].kty").value("RSA"))
                 .andExpect(jsonPath("$.keys[0].alg").value("RS256"))
                 .andExpect(jsonPath("$.keys[0].use").value("sig"))
                 .andExpect(jsonPath("$.keys[0].n").isNotEmpty())
-                .andExpect(jsonPath("$.keys[0].d").doesNotExist())  // private parts
+                .andExpect(jsonPath("$.keys[0].d").doesNotExist())
                 .andExpect(jsonPath("$.keys[0].p").doesNotExist());
     }
 
@@ -279,7 +272,6 @@ class AuthFlowTest extends AccountTestSupport {
         return ourEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
-    /** Valid claims: only what a test changes can make them fail. */
     private static JwtClaimsSet claims(User user, String audience, Instant issuedAt, Instant expiresAt) {
         return JwtClaimsSet.builder()
                 .issuer("urn:campusconnect:user-service")
@@ -296,7 +288,6 @@ class AuthFlowTest extends AccountTestSupport {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(json.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** An attacker's key: same kid, same claims, different signature. */
     private static JwtEncoder foreignEncoder() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);

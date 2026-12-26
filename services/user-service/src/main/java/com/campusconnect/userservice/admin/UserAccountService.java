@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** The admin's view of user accounts: search, activate, deactivate (SRS R2.3). */
 @Service
 @RequiredArgsConstructor
 public class UserAccountService {
@@ -34,14 +33,12 @@ public class UserAccountService {
     private final CurrentUserService currentUser;
     private final AuditLog auditLog;
 
-    /** {@code search}: part of a name or an email, any case; empty = every account. Sorted by name. */
     public PageResponse<UserAccountResponse> search(String search, int page, int size) {
         PageRequest request = Paging.of(page, size, Sort.by("name"));
         Page<User> found;
         if (search == null || search.isBlank()) {
             found = users.findByDeletedFalse(request);
         } else {
-            // quote(): the text is searched as typed. ".*" finds a literal ".*", not every account.
             found = users.searchByNameOrEmail(Pattern.quote(search.trim()), request);
         }
 
@@ -52,23 +49,18 @@ public class UserAccountService {
         return PageResponse.of(items, found);
     }
 
-    /**
-     * Deactivating ends every session at once; the user's last access token stops working here at once
-     * and elsewhere within 15 minutes (F04 D3). Setting the state it already has changes nothing.
-     */
     public UserAccountResponse changeStatus(String userId, boolean active) {
         User user = users.findByIdAndDeletedFalse(userId).orElse(null);
         if (user == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
         if (user.getRole() == Role.ADMIN) {
-            throw new BusinessException(ErrorCode.CANNOT_CHANGE_ADMIN); // nobody could manage the system any more
+            throw new BusinessException(ErrorCode.CANNOT_CHANGE_ADMIN);
         }
         if (user.isActive() == active) {
             return mapper.toResponse(user);
         }
 
-        // Order matters: first "inactive", so a refresh racing with us is already refused; then end sessions.
         users.setActive(userId, active);
         if (!active) {
             refreshTokens.endAllSessions(userId);
@@ -76,11 +68,11 @@ public class UserAccountService {
 
         AuditAction action = active ? AuditAction.ACCOUNT_ACTIVATED : AuditAction.ACCOUNT_DEACTIVATED;
         auditLog.recordChange(currentUser.getCurrentUserId(), action, AuditTargetType.USER, userId,
-                stateName(user.isActive()), stateName(active));
+                statusLabel(user.isActive()), statusLabel(active));
         return mapper.toResponse(users.findById(userId).orElseThrow());
     }
 
-    private static String stateName(boolean active) {
+    private static String statusLabel(boolean active) {
         return active ? "active" : "inactive";
     }
 }

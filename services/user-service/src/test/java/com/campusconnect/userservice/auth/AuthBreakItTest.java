@@ -23,7 +23,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** F02 under attack and under races: what a careful attacker or a busy browser would try. */
 class AuthBreakItTest extends AccountTestSupport {
 
     @Autowired
@@ -36,7 +35,6 @@ class AuthBreakItTest extends AccountTestSupport {
             login(EMAIL, "guess-" + i).andExpect(status().isUnauthorized());
         }
 
-        // Even the right password is refused now, so a 6th guess learns nothing.
         login(EMAIL, PASSWORD)
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.errorCode").value("TOO_MANY_LOGIN_ATTEMPTS"))
@@ -74,7 +72,6 @@ class AuthBreakItTest extends AccountTestSupport {
         Session renewed = session(refresh(original.refreshCookie()).andExpect(status().isOk()).andReturn());
         pretendUsedMinutesAgo(original.refreshCookie());
 
-        // The thief replays the old token: refused, and the session is ended for everyone.
         refresh(original.refreshCookie()).andExpect(status().isUnauthorized());
         refresh(renewed.refreshCookie())
                 .andExpect(status().isUnauthorized())
@@ -90,7 +87,6 @@ class AuthBreakItTest extends AccountTestSupport {
 
         assertThat(Parallel.successes(outcomes)).isEqualTo(1);
         assertThat(Parallel.failures(outcomes)).containsOnly(ErrorCode.INVALID_REFRESH_TOKEN);
-        // The losers were second tabs, not thieves: the winner's session goes on.
         SignInResult winner = null;
         for (Object outcome : outcomes) {
             if (outcome instanceof SignInResult signedIn) {

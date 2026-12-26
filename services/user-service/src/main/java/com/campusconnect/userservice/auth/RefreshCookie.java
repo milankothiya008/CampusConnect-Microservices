@@ -8,12 +8,6 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.Instant;
 
-/**
- * The {@code cc_refresh} cookie that carries the refresh token (F02 D9).
- *
- * <p>{@code HttpOnly}: page JavaScript can't read it, so an XSS bug can't steal a 7-day session.
- * The path limits it to {@code /api/v1/auth}: it isn't sent with every other API call.
- */
 @Component
 @RequiredArgsConstructor
 public class RefreshCookie {
@@ -27,7 +21,6 @@ public class RefreshCookie {
         return properties.refreshToken().cookie().build(NAME, token.value(), untilExpiry);
     }
 
-    /** Tells the browser to delete the cookie. */
     public ResponseCookie clear() {
         return properties.refreshToken().cookie().build(NAME, "", Duration.ZERO);
     }

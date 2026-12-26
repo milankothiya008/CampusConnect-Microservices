@@ -9,7 +9,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Plain unit test: no Spring, no database, runs in milliseconds. */
 class UniversityEmailPolicyTest {
 
     private final UniversityEmailPolicy policy =
@@ -34,10 +33,10 @@ class UniversityEmailPolicyTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "24ceuog001@gmail.com",        // another domain
-            "24ceuog001@mail.ddu.ac.in",   // a sub-domain is not the university domain
+            "24ceuog001@gmail.com",
+            "24ceuog001@mail.ddu.ac.in",
             "24ceuog001@ddu.ac.in.evil.com",
-            "admin@ddu.ac.in",             // neither format: admins are never registered
+            "admin@ddu.ac.in",
             "24ceuog001",
             ""
     })

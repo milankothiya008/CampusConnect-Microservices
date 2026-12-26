@@ -18,10 +18,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * "Break it" tests (F01 section 10): each one is an attack or a race that the design must survive.
- * Read the scenario, predict what the old code would have done, then read the assertions.
- */
 class RegistrationBreakItTest extends RegistrationTestSupport {
 
     @Autowired
@@ -33,10 +29,6 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
     @Autowired
     MongoTemplate mongoTemplate;
 
-    /**
-     * Every "can't happen twice" guarantee ends at these indexes. Spring Data creates them only when
-     * spring.data.mongodb.auto-index-creation is true; before F01 it was off, so they never existed.
-     */
     @Test
     void emailAndPhoneAreUniqueInTheDatabase() {
         List<String> uniqueIndexes = new ArrayList<>();
@@ -48,7 +40,6 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
         assertThat(uniqueIndexes).contains("email", "phone");
     }
 
-    /** Old code: the client chose the account type, and any @ddu.ac.in address passed the faculty rule. */
     @Test
     void studentCannotRegisterAsFaculty() throws Exception {
         register(STUDENT_EMAIL, "9876543210", "FACULTY")
@@ -59,10 +50,6 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
         assertThat(mailer.codesFor(STUDENT_EMAIL)).as("no code sent").isEmpty();
     }
 
-    /**
-     * Old code: the attacker's sign-up was saved as the account, and the victim's code activated it,
-     * with the attacker's password. Now each sign-up has its own code, bound to its own browser.
-     */
     @Test
     void attackerCannotPreHijackTheVictimsAccount() throws Exception {
         Cookie victim = registrationCookieOf(
@@ -71,11 +58,9 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
                 register(STUDENT_EMAIL, "9123456780", "STUDENT", "Mallory", "attacker-pass-1").andReturn());
         List<String> inbox = mailer.codesFor(STUDENT_EMAIL);
         String victimCode = inbox.get(0);
-        String attackerCode = inbox.get(1); // lands in the victim's inbox, never in the attacker's
+        String attackerCode = inbox.get(1);
 
-        // The victim types the newest code from the inbox: it belongs to the attacker's sign-up, so it fails.
         verify(victim, STUDENT_EMAIL, attackerCode).andExpect(status().isBadRequest());
-        // The victim's code is useless in the attacker's browser.
         verify(attacker, STUDENT_EMAIL, victimCode).andExpect(status().isBadRequest());
 
         verify(victim, STUDENT_EMAIL, victimCode).andExpect(status().isOk());
@@ -84,7 +69,6 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
         assertThat(passwordEncoder.matches(PASSWORD, account.getPasswordHash())).isTrue();
     }
 
-    /** Account enumeration: "email already registered" would tell an attacker who has an account. */
     @Test
     void existingEmailGetsTheSameAnswerButNoCode() throws Exception {
         Cookie first = registerStudent(STUDENT_EMAIL, "9876543210");
@@ -100,7 +84,6 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
         verify(second, STUDENT_EMAIL, "123456").andExpect(status().isBadRequest());
     }
 
-    /** Two verifications with the right code at the same moment must create exactly one account. */
     @Test
     void parallelVerificationsCreateExactlyOneAccount() throws Exception {
         Cookie cookie = registerStudent(STUDENT_EMAIL, "9876543210");
@@ -113,7 +96,6 @@ class RegistrationBreakItTest extends RegistrationTestSupport {
         assertThat(users.count()).isEqualTo(1);
     }
 
-    /** Old code checked the cooldown, then set it: parallel requests all passed and sent several emails. */
     @Test
     void parallelResendsSendExactlyOneCode() throws Exception {
         Cookie cookie = registerStudent(STUDENT_EMAIL, "9876543210");

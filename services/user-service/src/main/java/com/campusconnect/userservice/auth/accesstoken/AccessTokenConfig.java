@@ -16,25 +16,14 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 
-/** Spring Security's standard JWT classes, set up with our key and rules (F02 D2). */
 @Configuration
 class AccessTokenConfig {
 
-    /** Signs tokens with the private key. */
     @Bean
     JwtEncoder jwtEncoder(TokenSigningKey key) {
         return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key.getJwk())));
     }
 
-    /**
-     * Checks every incoming token with the public key, exactly like every other service will:
-     * <ol>
-     *   <li>the signature: RS256, by our public key (only RS256: a token can't choose "none" or another algorithm);</li>
-     *   <li>{@code exp}: not expired (Spring's default check, with 60 seconds of tolerance for clocks);</li>
-     *   <li>{@code iss} and {@code aud}: made by us, for our API.</li>
-     * </ol>
-     * Sign-out ({@code sid}) is not checked here: the API gateway checks it once for every request (F02 D10, F07).
-     */
     @Bean
     JwtDecoder jwtDecoder(TokenSigningKey key, AuthProperties properties) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(key.getPublicKey())
@@ -46,10 +35,6 @@ class AccessTokenConfig {
         return decoder;
     }
 
-    /**
-     * Turns a checked token into the signed-in user: the {@code sub} claim becomes the user id (the default),
-     * and the {@code role} claim becomes an authority such as {@code ROLE_STUDENT}, for {@code hasRole(...)}.
-     */
     @Bean
     JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();

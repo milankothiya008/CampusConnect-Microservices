@@ -12,15 +12,10 @@ import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.Instant;
 
-/**
- * One entry of the audit log: who did what, when, to what, and how it changed (SRS S12).
- *
- * <p>Entries are only ever inserted, never updated or deleted: the log must show what really happened.
- */
 @Getter
 @Builder
-@NoArgsConstructor(access = AccessLevel.PROTECTED) // for Spring Data when it reads from MongoDB
-@AllArgsConstructor(access = AccessLevel.PRIVATE)  // for the builder
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Document("audit_events")
 public class AuditEvent {
 
@@ -31,7 +26,6 @@ public class AuditEvent {
     @Field("occurred_at")
     private Instant occurredAt;
 
-    /** A user id, or {@link AuditLog#SYSTEM} for changes the service made by itself. */
     @Field("actor_id")
     private String actorId;
 
@@ -44,7 +38,6 @@ public class AuditEvent {
     @Field("target_id")
     private String targetId;
 
-    /** Short text such as {@code "active"}; {@code null} when there is no "before" (e.g. something created). */
     @Field("from_state")
     private String fromState;
 

@@ -16,13 +16,12 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Deletes images with Cloudinary's signed "destroy" call. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 class CloudinaryImageStorage implements ImageStorage {
 
-    private static final Duration TIMEOUT = Duration.ofSeconds(10); // never hang a request on Cloudinary
+    private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
     private final CloudinaryProperties cloudinary;
     private final RestClient http = createHttpClient();
@@ -34,7 +33,7 @@ class CloudinaryImageStorage implements ImageStorage {
         }
 
         Map<String, String> signed = new TreeMap<>();
-        signed.put("invalidate", "true"); // also remove the cached copies from Cloudinary's CDN
+        signed.put("invalidate", "true");
         signed.put("public_id", publicId);
         signed.put("timestamp", String.valueOf(Instant.now().getEpochSecond()));
 
@@ -53,7 +52,6 @@ class CloudinaryImageStorage implements ImageStorage {
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientException e) {
-            // The photo is already gone from the profile; the stored file is replaced by the next upload.
             log.warn("Could not delete image {} from Cloudinary: {}", publicId, e.getMessage());
         }
     }

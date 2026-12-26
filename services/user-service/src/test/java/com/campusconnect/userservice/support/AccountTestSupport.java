@@ -28,13 +28,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Accounts in the database, and short ways to sign in and call the API as them. */
 public abstract class AccountTestSupport extends IntegrationTest {
 
     public static final String EMAIL = "24ceuog001@ddu.ac.in";
     public static final String PASSWORD = "correct-horse-42";
     public static final String ADMIN_EMAIL = "admin@ddu.ac.in";
-    public static final String ADMIN_PASSWORD = "test-admin-password-1"; // app.admin.initial-password in the tests
+    public static final String ADMIN_PASSWORD = "test-admin-password-1";
 
     @Autowired
     protected PasswordEncoder passwordEncoder;
@@ -48,23 +47,18 @@ public abstract class AccountTestSupport extends IntegrationTest {
     @Autowired
     protected JwtDecoder jwtDecoder;
 
-    /** A successful login: the access token and the refresh cookie. */
     public record Session(String accessToken, Cookie refreshCookie) {
     }
-
-    // --- accounts ---------------------------------------------------------------------------------
 
     protected User createStudent() {
         return createAccount(EMAIL, "9876543210", "Asha Patel");
     }
 
-    /** A verified student or faculty account; the role, department and batch come from the email. */
     protected User createAccount(String email, String phone, String name) {
         UniversityIdentity identity = emailPolicy.identify(email).orElseThrow();
         return users.insert(User.register(email, identity, name, passwordEncoder.encode(PASSWORD), PhoneNumber.of(phone)));
     }
 
-    /** The admin account, created the way the service creates it at startup. */
     protected User createAdmin() {
         adminSeeder.run(null);
         return users.findByEmailAndDeletedFalse(ADMIN_EMAIL).orElseThrow();
@@ -75,10 +69,6 @@ public abstract class AccountTestSupport extends IntegrationTest {
         return signIn(ADMIN_EMAIL, ADMIN_PASSWORD).accessToken();
     }
 
-    /**
-     * Whether this token's session is in the ended-sessions list, i.e. whether the API gateway will refuse it
-     * (F02 D10). user-service only writes the list; the gateway (F07) reads it.
-     */
     protected boolean sessionEnded(String accessToken) {
         String sessionId = jwtDecoder.decode(accessToken).getClaimAsString("sid");
         return Boolean.TRUE.equals(redis.hasKey("auth:ended-session:" + sessionId));
@@ -89,7 +79,6 @@ public abstract class AccountTestSupport extends IntegrationTest {
                 new Update().set("is_active", active), User.class);
     }
 
-    /** The actions in the audit log for one target, oldest first. */
     protected List<String> auditActionsFor(String targetId) {
         List<String> actions = new ArrayList<>();
         for (Document event : mongo.getCollection("audit_events").find(new Document("target_id", targetId))) {
@@ -97,8 +86,6 @@ public abstract class AccountTestSupport extends IntegrationTest {
         }
         return actions;
     }
-
-    // --- HTTP -------------------------------------------------------------------------------------
 
     protected ResultActions login(String email, String password) throws Exception {
         return mvc.perform(post("/api/v1/auth/login")

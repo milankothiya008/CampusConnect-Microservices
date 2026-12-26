@@ -12,10 +12,6 @@ import java.util.concurrent.CountDownLatch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The mail pool's two reasons to refuse an email must log different messages, otherwise the log
- * sends you looking for the wrong cause. Plain unit test: no Spring context, no Docker.
- */
 @ExtendWith(OutputCaptureExtension.class)
 class AsyncConfigTest {
 
@@ -24,7 +20,7 @@ class AsyncConfigTest {
 
     @BeforeEach
     void startPool() {
-        mailPool.initialize(); // outside Spring, nobody else starts it
+        mailPool.initialize();
     }
 
     @AfterEach
@@ -37,10 +33,10 @@ class AsyncConfigTest {
     void fullQueueIsLoggedAsFull(CapturedOutput log) {
         Runnable slowEmail = () -> waitForRelease();
         for (int i = 0; i < 4 + 100; i++) {
-            mailPool.execute(slowEmail); // fills all 4 threads and the 100 queue places
+            mailPool.execute(slowEmail);
         }
 
-        mailPool.execute(slowEmail); // the 105th has nowhere to go
+        mailPool.execute(slowEmail);
 
         assertThat(log).contains("Mail queue is full");
     }

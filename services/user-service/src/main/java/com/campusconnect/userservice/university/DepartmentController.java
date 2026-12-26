@@ -17,10 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * {@code /api/v1/departments}: any signed-in user. {@code /api/v1/admin/departments}: the admin only
- * (SecurityConfig). Departments are found by code, the id every service uses (F01 D4).
- */
 @RestController
 @RequiredArgsConstructor
 public class DepartmentController {

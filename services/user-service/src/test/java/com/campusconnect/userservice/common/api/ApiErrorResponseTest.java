@@ -9,7 +9,6 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
-/** Plain unit test: no Spring, no Docker, runs in milliseconds. */
 class ApiErrorResponseTest {
 
     @Test

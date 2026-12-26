@@ -9,7 +9,6 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
-/** A batch of students, identified by the two-digit year of admission (e.g. {@code 24}) used in their emails. */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Document("batches")
@@ -26,7 +25,6 @@ public class Batch extends BaseEntity {
     @Field("is_active")
     private boolean active;
 
-    /** A new, active batch, e.g. code {@code 27} and label {@code Batch 2027}. */
     public static Batch create(String code, String label) {
         Batch batch = new Batch();
         batch.code = code;
@@ -35,7 +33,6 @@ public class Batch extends BaseEntity {
         return batch;
     }
 
-    /** Changes the label and/or the active flag; {@code null} means "leave unchanged". The code never changes. */
     public void update(String label, Boolean active) {
         if (label != null) {
             this.label = label;
@@ -45,8 +42,7 @@ public class Batch extends BaseEntity {
         }
     }
 
-    /** For the audit log, e.g. {@code "Batch 2024, active"}. */
-    public String describeState() {
+    public String describeForAudit() {
         return label + (active ? ", active" : ", inactive");
     }
 }

@@ -16,21 +16,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * HTTP only: validate the body, read or set the cookie, call the service. No business rules here.
- */
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 public class RegistrationController {
 
-    /** Same text whether or not the email already has an account (F01 decision D7). */
     private static final String CHECK_YOUR_EMAIL = "Check your university email for a 6-digit verification code.";
 
     private final RegistrationService registrationService;
     private final RegistrationCookie registrationCookie;
 
-    /** 202 Accepted, not 201 Created: the account doesn't exist until the email is verified. */
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<RegistrationAccepted>> register(@Valid @RequestBody RegisterRequest request) {
         RegistrationStarted started = registrationService.register(request);

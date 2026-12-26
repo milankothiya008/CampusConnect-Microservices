@@ -17,22 +17,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Departments: listed by everyone, managed by the admin (SRS R2.1). */
 @Service
 @RequiredArgsConstructor
 public class DepartmentService {
 
     private final DepartmentRepository departments;
-    private final ReferenceDataMapper mapper;
+    private final DepartmentBatchMapper mapper;
     private final CurrentUserService currentUser;
     private final AuditLog auditLog;
 
-    /** The departments open for registration. */
     public List<DepartmentResponse> listActive() {
         return toResponses(departments.findByActiveTrueOrderByCodeAsc());
     }
 
-    /** Every department, also the inactive ones (admin). */
     public List<DepartmentResponse> listAll() {
         return toResponses(departments.findAllByOrderByCodeAsc());
     }
@@ -41,26 +38,25 @@ public class DepartmentService {
         Department department = Department.create(request.code(), request.name());
         try {
             department = departments.insert(department);
-        } catch (DuplicateKeyException codeTaken) { // the unique index on code decides, even under a race
+        } catch (DuplicateKeyException codeTaken) {
             throw new BusinessException(ErrorCode.DEPARTMENT_ALREADY_EXISTS);
         }
         auditLog.recordChange(currentUser.getCurrentUserId(), AuditAction.DEPARTMENT_CREATED,
-                AuditTargetType.DEPARTMENT, department.getCode(), null, department.describeState());
+                AuditTargetType.DEPARTMENT, department.getCode(), null, department.describeForAudit());
         return mapper.toResponse(department);
     }
 
-    /** Deactivating stops new registrations only: existing members keep their accounts (SRS R2.1). */
     public DepartmentResponse update(String code, UpdateDepartmentRequest request) {
         Department department = departments.findByCode(code.toUpperCase(Locale.ROOT)).orElse(null);
         if (department == null) {
             throw new BusinessException(ErrorCode.DEPARTMENT_NOT_FOUND);
         }
 
-        String before = department.describeState();
+        String before = department.describeForAudit();
         department.update(request.name(), request.active());
         department = departments.save(department);
 
-        String after = department.describeState();
+        String after = department.describeForAudit();
         if (!after.equals(before)) {
             auditLog.recordChange(currentUser.getCurrentUserId(), AuditAction.DEPARTMENT_UPDATED,
                     AuditTargetType.DEPARTMENT, department.getCode(), before, after);

@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The bootstrapped admin account (F04 D1) and who may use the admin API. */
 class AdminAccountTest extends AccountTestSupport {
 
     @Autowired
@@ -23,7 +22,6 @@ class AdminAccountTest extends AccountTestSupport {
         assertThat(admin.getRole()).isEqualTo(Role.ADMIN);
         assertThat(admin.getDepartmentCode()).isNull();
 
-        // The admin changes the password; then the service restarts.
         userRepository.setPasswordHash(admin.getId(), passwordEncoder.encode("changed-by-the-admin-1"));
         createAdmin();
 

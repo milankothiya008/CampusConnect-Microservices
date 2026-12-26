@@ -2,16 +2,8 @@ package com.campusconnect.userservice.common.error;
 
 import java.util.Map;
 
-/**
- * An expected failure that the client should hear about, such as "wrong code" or "phone already in use".
- *
- * <p>Thrown anywhere in the service; {@link GlobalExceptionHandler} turns it into the error response.
- * Unexpected failures (bugs, a database outage) are never wrapped in this class: they stay ordinary
- * exceptions and become a 500 response.
- */
 public class BusinessException extends RuntimeException {
 
-    /** Detail key the error handler also copies into the HTTP {@code Retry-After} header. */
     public static final String RETRY_AFTER_SECONDS = "retryAfterSeconds";
 
     private final ErrorCode errorCode;

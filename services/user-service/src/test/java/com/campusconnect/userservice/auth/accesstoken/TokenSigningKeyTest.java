@@ -16,7 +16,6 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Plain unit tests of the key handling: no Spring, no database. Signing and checking are tested in AuthFlowTest. */
 class TokenSigningKeyTest {
 
     @Test
@@ -51,8 +50,8 @@ class TokenSigningKeyTest {
         assertThat(published).hasSize(1);
         assertThat(published.get(0))
                 .containsEntry("kid", "key-1").containsEntry("alg", "RS256").containsEntry("use", "sig")
-                .containsKeys("n", "e")                                      // the public key
-                .doesNotContainKeys("d", "p", "q", "dp", "dq", "qi");        // the private parts
+                .containsKeys("n", "e")
+                .doesNotContainKeys("d", "p", "q", "dp", "dq", "qi");
     }
 
     @Test
@@ -61,7 +60,7 @@ class TokenSigningKeyTest {
                 .hasMessageContaining("at least 2048 bits");
         assertThatThrownBy(() -> new TokenSigningKey(properties("bm90IGEga2V5")))
                 .hasMessageContaining("not an RSA key in PKCS#8 format")
-                .hasMessageNotContaining("bm90IGEga2V5"); // the key text never reaches a log
+                .hasMessageNotContaining("bm90IGEga2V5");
     }
 
     @Test
@@ -72,7 +71,7 @@ class TokenSigningKeyTest {
     private static AuthProperties properties(String privateKey) {
         AccessTokenSettings accessToken = new AccessTokenSettings("urn:campusconnect:user-service",
                 "campusconnect-api", Duration.ofMinutes(15), new SigningKey("key-1", privateKey));
-        return new AuthProperties(accessToken, null, null); // only the access-token settings matter here
+        return new AuthProperties(accessToken, null, null);
     }
 
     private static String base64(KeyPair pair) {

@@ -23,10 +23,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * The promise every client relies on: all endpoints answer in the same shape, for success and for every
- * kind of error, including errors raised by Spring Security before any controller runs.
- */
 @Import(ApiContractTest.AdminOnlyController.class)
 class ApiContractTest extends IntegrationTest {
 
@@ -113,7 +109,6 @@ class ApiContractTest extends IntegrationTest {
                 .andExpect(jsonPath("$.timestamp").isNotEmpty());
     }
 
-    /** No real endpoint needs a role yet, so the test brings its own. */
     @RestController
     static class AdminOnlyController {
 

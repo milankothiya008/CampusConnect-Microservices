@@ -31,7 +31,7 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | Testing the test | Break the code on purpose; a good test must turn red. | F01 §11: race test went to 8 accounts | "How do you know your tests actually test something?" |
 | Fail-fast configuration | Validate settings at startup so a missing secret stops the service immediately. | `@Validated` properties records | "Where should configuration errors surface?" |
 | Health check scope | Health should reflect "can I serve requests", not every optional dependency. | `management.health.mail.enabled: false` | "What belongs in a readiness probe?" |
-| Idempotent startup work | Seeding that is safe to run repeatedly and concurrently. | `ReferenceDataSeeder` (upsert + setOnInsert) | "How do you seed data with several instances?" |
+| Idempotent startup work | Seeding that is safe to run repeatedly and concurrently. | `DepartmentBatchSeeder` (upsert + setOnInsert) | "How do you seed data with several instances?" |
 | Asymmetric signing (RS256) | Private key signs, public key checks: checkers can't forge. | F02 D3 — `SigningKeys`, `AccessTokenIssuer` | "Why RS256 over HS256 in microservices?" |
 | JWKS + `kid` | Public keys published as JSON; the token names its key, so a checker knows when to fetch a new one. | `/.well-known/jwks.json`, `JwksController` | "How do you rotate JWT signing keys without logging users out?" |
 | Resource server | Each service checks tokens itself, with no call to the issuer per request. | `SecurityConfig.oauth2ResourceServer` | "How does service B trust a token issued by service A?" |
@@ -42,10 +42,10 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | Brute-force limit, count before check | Count the attempt atomically before checking, so parallel guesses can't race past. | `count-login-attempt.lua` | "How do you rate-limit login across several instances?" |
 | User enumeration / timing | Same answer and same work for unknown and known accounts. | `AuthService.login` (dummy BCrypt hash) | "How can a login form leak which emails exist?" |
 | Reset session (code → short token) | A correct code is swapped for a one-use token that allows one action for 15 minutes. | F03 D2 — `ResetSessionStore` | "How do you design a secure forgot-password flow?" |
-| Atomic single use (GETDEL) | Read and delete in one step, so only one parallel request wins. | F03 D3 — `ResetSessionStore.finish` | "How do you make a token single-use across many instances?" |
+| Atomic single use (GETDEL) | Read and delete in one step, so only one parallel request wins. | F03 D3 — `ResetSessionStore.consume` | "How do you make a token single-use across many instances?" |
 | Audit log | Insert-only who/what/when/target/from/to records of important changes. | F03 D5 — `audit/AuditLog` | "What belongs in an audit log, and why insert-only?" |
 | Bootstrapped admin | The first privileged account comes from configuration at startup, created only if missing. | F04 D1 — `AdminAccountSeeder` | "How do you create the first admin in a system with no admin sign-up?" |
-| Revoking stateless tokens | A JWT can't be deleted; carry a session id (`sid`); user-service writes a short-lived list of ended sessions in Redis, the gateway reads it. | F02 D10 — `EndedSessions` | "How do you sign a user out at once when you use JWTs?" |
+| Revoking stateless tokens | A JWT can't be deleted; carry a session id (`sid`); user-service writes a short-lived list of ended sessions in Redis, the gateway reads it. | F02 D10 — `EndedSessionStore` | "How do you sign a user out at once when you use JWTs?" |
 | Regex injection | User text inside a regex must be quoted, or `.*` matches everything and crafted patterns can be slow. | F04 D4 — `Pattern.quote` | "How do you build a safe search on MongoDB?" |
 | Lost update | Two writers read, change, write the whole document: the second write undoes the first. Fix: update only your fields. | F05 D1 — `UserRepository.saveProfile` | "Two requests edit one record at once. What can go wrong?" |
 | Signed direct upload | The server signs exactly what may be uploaded; the browser sends the file straight to storage. | F05 D3 — `AvatarService.createUploadTicket` | "How do you handle file uploads without them passing through your service?" |

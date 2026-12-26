@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 
-/** {@code version} and {@code signature}, copied from Cloudinary's upload response. */
 public record ConfirmAvatarRequest(
         @NotNull(message = "The upload's version is missing")
         @Positive(message = "The upload's version is not valid")

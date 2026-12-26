@@ -6,10 +6,9 @@ import com.campusconnect.userservice.university.email.UniversityIdentity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** Checks an email-derived identity against the departments and batches that are currently open. */
 @Service
 @RequiredArgsConstructor
-public class ReferenceDataService {
+public class DepartmentBatchChecker {
 
     private final DepartmentRepository departments;
     private final BatchRepository batches;

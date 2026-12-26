@@ -1,23 +1,21 @@
-# Test-only values. MongoDB and Redis connection details come from Testcontainers (@ServiceConnection).
 spring:
   cloud:
     config:
-      enabled: false # no config server in tests (see the last document of application.yaml)
+      enabled: false
   mail:
-    host: localhost # never contacted: tests replace the mailer with RecordingMailer
+    host: localhost
 
 app:
-  cloudinary: # TEST ONLY: no such account; tests never call Cloudinary (RecordingImageStorage)
+  cloudinary:
     cloud-name: test-cloud
     api-key: "111111111111111"
     api-secret: test-cloudinary-secret
   admin:
-    initial-password: test-admin-password-1 # TEST ONLY
+    initial-password: test-admin-password-1
   verification:
     hmac-secret: test-only-otp-secret
   auth:
     access-token:
       signing-key:
         id: test-key
-        # TEST ONLY: a 2048-bit RSA key generated for the tests and used nowhere else.
         private-key: MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDonG+Imge+SS/5XvseDxu1d0Rc3lxh6xKDMQTFVEYXPfYUMWrXX8QOffiI5gE/AH6AVd6ExuMy/FJOPvZBXjfDlN5TerSXYjlsYk9l8s2MC2bmXo9UKeWXrVpC/kg/S2MKuuGqNcQotOdXR4VVlBzImlZf+IWPieAW8exq4ruivj9M+l0x/c5arLzihEU4inIr4rZXN2BJbnXQZzbhD7XLUMnD0Wc2bzsMi+MUyPXnFZF/l/A7gqzQJr/8w9YBe+N78YvHU2mYgBCYDpAYRBQRWZNnBb9ML4Tlf8Q0jyOz5VKOonNlWpQFZ/THWWmIQej2pFXIfjYpb/+a4Gw08GdtAgMBAAECggEAICFPpKpGDIo2drcgb7f9h1TYnA1Y7GuYjIeOVaV84wP7hDGJRQOk5K2Q0XQX0viCAL8bs/J2+plw0v8Oa9wUTs824IgP/uMh9G8l8XqW2tPOXF7OZH0/CfL3h05xc1C59wb2WdkAZfELDXrDF52UVj8/VBVTeY69Zd333pHAAkwKoG2k/5OqC/vyISyvYWveVDRJD1X+gtXMz9qvFDarDd1MO8FsA0P+WZ+3QVVvk8//93hJHM9dal7oOi1pMujLmaKE5NZTK7+TCqAv/boWoHJmVDpEEHA1jGR0oHCMz6X/b2SCuE50oK/+Y5BVWf0XiYoAxihFtxW/hsoNhiPDMQKBgQD+V4FY43gYL2qPcKeRE863tptXgz60xgIhv3vMavgQPs3SVBZl+1QhaVm2OpN/62ygHgJa88FUiogOINT3JtRcfzXJQ76S2oKHT03+BxNeWEHx2rbOpTlRmwkTIWWtWbrugg7+jGv1vEY3Vtz2jrbSe5yVtlb9KoTfjRy/gbGglQKBgQDqIKl2LpN3UEpq8wFv6o4tWwg+PyKKxUNchG1gSJkLxzz1OqjevR7fR4pTZVpE5aDGwC+pWyQ3tzH/81SYZp+1LwoM/fgDxnBimzkNT8Gh1295NCw0YDLf1dMmore+UWBGZrRJJYlH2GulcVBn/kSAYi+EOhxd7szZT8Qz+9g9eQKBgBNflvquWPd+pR9H9XuXhqd3wV1pId2jN4Zaj5OCkmKqZgMfZJVgD4h7/dljnNihliScJJHI/3DxHGv3FEG/M23YQsCR6HJHMqob4FT5NQB6uIsznbkf3L3akVZjtNr/er2wKnQ5Pf/5119fvnUJaeOehs7glL+z/WsJ1KbBukYBAoGAClXIxUPHFLRBpLj3bkZPYmcrVPwafT+5+oKKBX8O6nswEK83NyXoD/krfQTzWCk+0Kc5M2OnlKIMnfzS1itpj2j1K5+mbBw9Z8zsVs8XgBpvfE02SlWYyVK6EHGMZOVYt6LfAH+csMQ39EStRPnvci9jY5XhHLBm8IzZ32WVpRkCgYA4+mKYcIro/8wnxhHq9R9ApSByEUPvLtqMTT9ua4a+XncThf0Fp1DqFvmONIcuM7R+hozwFlhSt05B7wz5rGs2AI47iuYs2uB4gQlRUR6vaZonBsr/wTLXLHnWhnPBP6qEMkxaXX23FMR+qEipBbYb+nATCnRIGTuz7NnWrmFTmQ==

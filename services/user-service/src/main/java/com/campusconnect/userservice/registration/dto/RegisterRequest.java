@@ -28,7 +28,6 @@ public record RegisterRequest(
         AccountType accountType
 ) {
 
-    /** Runs before validation, so every check and lookup sees the normalised values. */
     public RegisterRequest {
         name = name == null ? null : name.trim();
         email = Emails.normalize(email);

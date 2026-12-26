@@ -14,7 +14,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Change password while signed in (SRS R1.7). */
 class ChangePasswordTest extends AccountTestSupport {
 
     private static final String NEW_PASSWORD = "new-horse-battery-7";
@@ -33,7 +32,7 @@ class ChangePasswordTest extends AccountTestSupport {
 
         refresh(laptop.refreshCookie()).andExpect(status().isUnauthorized());
         refresh(phone.refreshCookie()).andExpect(status().isUnauthorized());
-        assertThat(sessionEnded(laptop.accessToken())).isTrue(); // the gateway refuses the other devices' tokens
+        assertThat(sessionEnded(laptop.accessToken())).isTrue();
         assertThat(sessionEnded(renewed.accessToken())).isFalse();
         profile(renewed.accessToken()).andExpect(status().isOk());
         refresh(renewed.refreshCookie()).andExpect(status().isOk());

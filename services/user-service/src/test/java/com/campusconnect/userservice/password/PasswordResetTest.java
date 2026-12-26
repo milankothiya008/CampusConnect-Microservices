@@ -19,7 +19,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Forgot password (SRS R1.6): the flow, and what an attacker would try. */
 class PasswordResetTest extends AccountTestSupport {
 
     private static final String NEW_PASSWORD = "new-horse-battery-7";
@@ -43,8 +42,8 @@ class PasswordResetTest extends AccountTestSupport {
 
         login(EMAIL, PASSWORD).andExpect(status().isUnauthorized());
         login(EMAIL, NEW_PASSWORD).andExpect(status().isOk());
-        refresh(before.refreshCookie()).andExpect(status().isUnauthorized()); // the old session ended
-        assertThat(sessionEnded(before.accessToken())).isTrue();             // the gateway refuses its access token
+        refresh(before.refreshCookie()).andExpect(status().isUnauthorized());
+        assertThat(sessionEnded(before.accessToken())).isTrue();
         assertThat(auditActionsFor(student.getId())).containsExactly("PASSWORD_RESET");
     }
 
@@ -57,7 +56,6 @@ class PasswordResetTest extends AccountTestSupport {
         assertThat(unknown).isEqualTo(known.replace(EMAIL, UNKNOWN_EMAIL));
         assertThat(mailer.codesFor(UNKNOWN_EMAIL)).isEmpty();
 
-        // Guessing a code: the answer is the same, with or without an account.
         String wrongForKnown = verifyCode(EMAIL, wrongCodeFor(mailer.lastCodeFor(EMAIL)))
                 .andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsString();
         String forUnknown = verifyCode(UNKNOWN_EMAIL, "123456")
@@ -76,9 +74,9 @@ class PasswordResetTest extends AccountTestSupport {
             verifyCode(EMAIL, wrongCodeFor(code))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errorCode").value("VERIFICATION_FAILED"))
-                    .andExpect(jsonPath("$.details").doesNotExist()); // no "attempts left": it would reveal an account
+                    .andExpect(jsonPath("$.details").doesNotExist());
         }
-        verifyCode(EMAIL, code).andExpect(status().isBadRequest()); // even the right code is dead now
+        verifyCode(EMAIL, code).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -88,7 +86,7 @@ class PasswordResetTest extends AccountTestSupport {
 
         String key = "pwreset:session:" + Hashing.sha256Hex(resetToken);
         assertThat(redis.getExpire(key)).isBetween(890L, 900L);
-        assertThat(redis.hasKey("pwreset:session:" + resetToken)).isFalse(); // only the hash is stored
+        assertThat(redis.hasKey("pwreset:session:" + resetToken)).isFalse();
 
         complete(resetToken, NEW_PASSWORD).andExpect(status().isOk());
         complete(resetToken, "another-password-9")
@@ -142,15 +140,11 @@ class PasswordResetTest extends AccountTestSupport {
                 .andExpect(jsonPath("$.details.newPassword").value("Password must be 8-72 characters"));
     }
 
-    // --- helpers ----------------------------------------------------------------------------------
-
-    /** Requests a code, then exchanges it for a reset token. */
     private String resetTokenFor(String email) throws Exception {
         requestReset(email).andExpect(status().isAccepted());
         return resetTokenFromCode(email);
     }
 
-    /** Exchanges the code already in the inbox for a reset token. */
     private String resetTokenFromCode(String email) throws Exception {
         String body = verifyCode(email, mailer.lastCodeFor(email))
                 .andExpect(status().isOk())

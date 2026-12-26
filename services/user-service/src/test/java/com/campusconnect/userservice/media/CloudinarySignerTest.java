@@ -9,12 +9,10 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Plain unit tests: no Spring, no Cloudinary. */
 class CloudinarySignerTest {
 
     @Test
     void signsLikeCloudinarysOwnDocumentedExample() {
-        // https://cloudinary.com/documentation/authentication_signatures (API secret "abcd")
         Map<String, String> parameters = Map.of(
                 "timestamp", "1315060510",
                 "public_id", "sample_image",
@@ -25,7 +23,6 @@ class CloudinarySignerTest {
 
     @Test
     void acceptsOnlyTheExactSignedUpload() {
-        // sha1("public_id=campusconnect/avatars/abc123&version=1712345678" + "abcd"), computed with sha1sum
         String signature = "0ac1a273fbda59a8d59ecad90205d1ccc220fe46";
 
         assertThat(CloudinarySigner.isGenuineUpload("campusconnect/avatars/abc123", 1712345678L, signature, "abcd")).isTrue();

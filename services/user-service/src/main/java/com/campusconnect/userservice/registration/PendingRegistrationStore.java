@@ -5,13 +5,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-
-/**
- * Saves pending registrations in Redis as JSON, under {@code reg:pending:<id>}.
- *
- * <p>Redis deletes each entry when its time is up, so abandoned sign-ups need no cleanup job.
- * Each operation is a single Redis command (SET with expiry, GET, DEL), which is atomic on its own.
- */
 @Component
 @RequiredArgsConstructor
 class PendingRegistrationStore {
@@ -27,7 +20,6 @@ class PendingRegistrationStore {
                 properties.pendingTtl());
     }
 
-    /** @return {@code null} if there is no such pending registration (never created, expired or finished) */
     PendingRegistration find(String id) {
         if (id == null) {
             return null;

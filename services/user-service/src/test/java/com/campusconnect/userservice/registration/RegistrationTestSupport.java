@@ -10,7 +10,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** HTTP helpers shared by the registration tests, so each test reads like the scenario it checks. */
 abstract class RegistrationTestSupport extends IntegrationTest {
 
     static final String STUDENT_EMAIL = "24ceuog001@ddu.ac.in";
@@ -47,7 +46,6 @@ abstract class RegistrationTestSupport extends IntegrationTest {
                         """.formatted(email)));
     }
 
-    /** Registers a student and returns the cc_reg cookie the browser would now hold. */
     Cookie registerStudent(String email, String phone) throws Exception {
         return registrationCookieOf(register(email, phone, "STUDENT").andReturn());
     }
@@ -58,7 +56,6 @@ abstract class RegistrationTestSupport extends IntegrationTest {
         return cookie;
     }
 
-    /** What a test does instead of waiting 60 seconds: remove the cooldown of this registration. */
     void skipResendCooldown(Cookie registrationCookie) {
         redis.delete("otp:cooldown:registration:" + registrationCookie.getValue());
     }

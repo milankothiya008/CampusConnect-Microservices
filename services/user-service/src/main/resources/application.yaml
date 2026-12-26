@@ -1,12 +1,8 @@
-# user-service defaults that are the same in every environment.
-# Environment-specific values and references to secrets come from the config server
-# (CampusConnect_config/user-service.yml). Secrets themselves come from environment variables.
 spring:
   application:
     name: user-service
 
   config:
-    # Local development: a git-ignored .env file next to the pom (see .env.example).
     import: optional:file:.env[.properties]
 
   cloud:
@@ -15,8 +11,6 @@ spring:
 
   data:
     mongodb:
-      # Creates the @Indexed / @CompoundIndex indexes at startup. Spring Data leaves this off by default,
-      # and without it the unique index on users.email would not exist at all.
       auto-index-creation: true
 
 eureka:
@@ -30,20 +24,16 @@ server:
 
 management:
   health:
-    # Email is sent in the background and isn't needed to serve requests. If the SMTP check counted,
-    # a Gmail outage would mark every instance DOWN and the platform would stop routing traffic to them.
     mail:
       enabled: false
 
 app:
   mail:
-    # With Gmail, set MAIL_FROM to the Gmail address (Gmail replaces any other sender with it anyway).
     from: ${MAIL_FROM:CampusConnect <noreply@campusconnect.local>}
 
   university:
     email-domain: ddu.ac.in
     admin-email: admin@ddu.ac.in
-    # Batches of the last N admission years are created automatically at startup.
     active-batch-years: 6
     departments:
       - { code: CE, name: Computer Engineering }
@@ -54,31 +44,23 @@ app:
       - { code: CH, name: Chemical Engineering }
       - { code: CL, name: Civil Engineering }
 
-  # cloudinary (cloud-name, api-key, api-secret): from the config server, i.e. the CLOUDINARY_*
-  # environment variables. Optional: without it only profile photo uploads are unavailable.
-
   admin:
     name: CampusConnect Admin
-    # initial-password: from the config server, i.e. the ADMIN_INITIAL_PASSWORD environment variable.
-    # Used only to create the admin account (app.university.admin-email) on the first start.
 
   verification:
     code-ttl: 10m
     max-attempts: 5
     resend-cooldown: 60s
     max-codes-per-hour: 5
-    # hmac-secret: from the config server, i.e. the OTP_HMAC_SECRET environment variable
 
   auth:
     access-token:
       issuer: urn:campusconnect:user-service
       audience: campusconnect-api
       ttl: 15m
-      # signing-key (id and private-key): from the config server, i.e. the
-      # JWT_KEY_ID and JWT_PRIVATE_KEY environment variables
     refresh-token:
-      ttl: 7d                     # a session unused for 7 days ends
-      session-max-lifetime: 30d   # every session ends 30 days after login
+      ttl: 7d
+      session-max-lifetime: 30d
       reuse-grace-period: 10s
       cookie:
         path: /api/v1/auth
@@ -89,7 +71,7 @@ app:
       window: 15m
 
   password-reset:
-    session-ttl: 15m             # a correct code allows choosing a new password for 15 minutes
+    session-ttl: 15m
   registration:
     pending-ttl: 30m
     cookie:
@@ -98,8 +80,6 @@ app:
       same-site: Lax
 
 ---
-# Every environment except automated tests reads its configuration from the config server.
-# Tests must not depend on another running service.
 spring:
   config:
     activate:

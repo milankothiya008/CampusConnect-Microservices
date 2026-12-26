@@ -9,12 +9,6 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
-/**
- * A department, identified by its code (e.g. {@code CE}), the same code that appears in university emails.
- *
- * <p>Other services refer to departments by this code, never by {@link #id}: a code is meaningful
- * everywhere without asking user-service to translate it (F01 decision D4).
- */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Document("departments")
@@ -31,7 +25,6 @@ public class Department extends BaseEntity {
     @Field("is_active")
     private boolean active;
 
-    /** A new, active department. {@code code} must already be in upper case. */
     public static Department create(String code, String name) {
         Department department = new Department();
         department.code = code;
@@ -40,10 +33,6 @@ public class Department extends BaseEntity {
         return department;
     }
 
-    /**
-     * Changes the name and/or the active flag; {@code null} means "leave unchanged".
-     * The code never changes: it is part of every email address in the department.
-     */
     public void update(String name, Boolean active) {
         if (name != null) {
             this.name = name;
@@ -53,8 +42,7 @@ public class Department extends BaseEntity {
         }
     }
 
-    /** For the audit log, e.g. {@code "Computer Engineering, active"}. */
-    public String describeState() {
+    public String describeForAudit() {
         return name + (active ? ", active" : ", inactive");
     }
 }

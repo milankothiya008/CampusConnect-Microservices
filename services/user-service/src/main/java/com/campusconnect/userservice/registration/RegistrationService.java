@@ -7,7 +7,7 @@ import com.campusconnect.userservice.registration.dto.RegisterRequest;
 import com.campusconnect.userservice.registration.dto.RegistrationAccepted;
 import com.campusconnect.userservice.registration.dto.ResendVerificationRequest;
 import com.campusconnect.userservice.registration.dto.VerifyEmailRequest;
-import com.campusconnect.userservice.university.ReferenceDataService;
+import com.campusconnect.userservice.university.DepartmentBatchChecker;
 import com.campusconnect.userservice.university.email.UniversityEmailPolicy;
 import com.campusconnect.userservice.university.email.UniversityIdentity;
 import com.campusconnect.userservice.user.PhoneNumber;
@@ -28,20 +28,12 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Sign-up in two steps: {@link #register} accepts the details and emails a code; {@link #verify}
- * checks the code and only then creates the account (F01 decisions D7 and D8).
- *
- * <p>This class only orchestrates. Each rule lives in its own class: email formats in
- * {@link UniversityEmailPolicy}, codes in {@link OneTimeCodeService}, storage in
- * {@link PendingRegistrationStore}, sending email behind {@link ExistingAccountNotifier}.
- */
 @Service
 @RequiredArgsConstructor
 public class RegistrationService {
 
     private final UniversityEmailPolicy emailPolicy;
-    private final ReferenceDataService referenceData;
+    private final DepartmentBatchChecker departmentBatchChecker;
     private final UserRepository users;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
@@ -50,22 +42,17 @@ public class RegistrationService {
     private final OneTimeCodeProperties codeProperties;
     private final ExistingAccountNotifier existingAccountNotifier;
 
-    /** Step 1. Nothing is written to MongoDB here. */
     public RegistrationStarted register(RegisterRequest request) {
-        UniversityIdentity identity = identify(request.email(), request.accountType());
-        referenceData.requireActive(identity);
+        UniversityIdentity identity = identifyByEmail(request.email(), request.accountType());
+        departmentBatchChecker.requireActive(identity);
 
-        // Hash before looking the email up, so both branches below take about the same time:
-        // a fast answer must not reveal "this email already has an account".
         String passwordHash = passwordEncoder.encode(request.password());
         String registrationId = UUID.randomUUID().toString();
 
         if (users.existsByEmail(request.email())) {
-            // Same rate limits and same answer as a real sign-up, but no code: the real owner gets a
-            // notice instead, and the cookie we hand out matches nothing in Redis (decision D7).
-            codes.reserveSend(Purpose.REGISTRATION, registrationId, request.email());
+            codes.checkAndRecordSend(Purpose.REGISTRATION, registrationId, request.email());
             existingAccountNotifier.notifyRegistrationAttempt(request.email());
-            return started(registrationId, request.email());
+            return registrationStarted(registrationId, request.email());
         }
 
         PhoneNumber phone = PhoneNumber.of(request.phone());
@@ -76,17 +63,11 @@ public class RegistrationService {
         pendingRegistrations.save(new PendingRegistration(
                 registrationId, request.email(), identity, request.name(), passwordHash, phone.value()));
         codes.issue(Purpose.REGISTRATION, registrationId, request.email());
-        return started(registrationId, request.email());
+        return registrationStarted(registrationId, request.email());
     }
 
-    /**
-     * Step 2. Safe to retry at any point: the code works only once, the pending entry is deleted only
-     * after the user exists, and the unique indexes stop any duplicate (decision D8).
-     *
-     * @param registrationId from the {@code cc_reg} cookie; {@code null} if there was none
-     */
     public UserResponse verify(String registrationId, VerifyEmailRequest request) {
-        PendingRegistration pending = findPending(registrationId, request.email());
+        PendingRegistration pending = findPendingRegistration(registrationId, request.email());
         if (pending == null) {
             throw new BusinessException(ErrorCode.VERIFICATION_FAILED,
                     "This code has expired. Please register again or request a new code.");
@@ -94,7 +75,7 @@ public class RegistrationService {
 
         VerificationResult result = codes.verify(Purpose.REGISTRATION, pending.id(), request.code());
         if (!result.verified()) {
-            throw verificationFailed(result);
+            throw verificationError(result);
         }
 
         User user = createUser(pending);
@@ -102,22 +83,17 @@ public class RegistrationService {
         return userMapper.toResponse(user);
     }
 
-    /**
-     * Sends a new code. Gives the same answer whether or not a matching registration exists, and applies
-     * the same rate limits, so it can't be used to find out who has registered.
-     */
     public RegistrationAccepted resend(String registrationId, ResendVerificationRequest request) {
-        PendingRegistration pending = findPending(registrationId, request.email());
+        PendingRegistration pending = findPendingRegistration(registrationId, request.email());
         if (pending != null) {
             codes.issue(Purpose.REGISTRATION, pending.id(), request.email());
         } else if (registrationId != null) {
-            codes.reserveSend(Purpose.REGISTRATION, registrationId, request.email());
+            codes.checkAndRecordSend(Purpose.REGISTRATION, registrationId, request.email());
         }
-        return accepted(request.email());
+        return acceptedResponse(request.email());
     }
 
-    /** The pending registration of this cookie, but only if it is for this email; otherwise {@code null}. */
-    private PendingRegistration findPending(String registrationId, String email) {
+    private PendingRegistration findPendingRegistration(String registrationId, String email) {
         PendingRegistration pending = pendingRegistrations.find(registrationId);
         if (pending == null || !pending.email().equals(email)) {
             return null;
@@ -125,15 +101,15 @@ public class RegistrationService {
         return pending;
     }
 
-    private UniversityIdentity identify(String email, AccountType accountType) {
+    private UniversityIdentity identifyByEmail(String email, AccountType accountType) {
         UniversityIdentity identity = emailPolicy.identify(email).orElse(null);
         if (identity == null || identity.role() != accountType.role()) {
-            throw wrongEmailFormat(accountType);
+            throw wrongEmailFormatError(accountType);
         }
         return identity;
     }
 
-    private BusinessException wrongEmailFormat(AccountType accountType) {
+    private BusinessException wrongEmailFormatError(AccountType accountType) {
         String domain = emailPolicy.emailDomain();
         return switch (accountType) {
             case STUDENT -> new BusinessException(ErrorCode.EMAIL_NOT_STUDENT_FORMAT,
@@ -143,7 +119,7 @@ public class RegistrationService {
         };
     }
 
-    private BusinessException verificationFailed(VerificationResult result) {
+    private BusinessException verificationError(VerificationResult result) {
         if (result.outcome() == VerificationOutcome.WRONG_CODE && result.attemptsLeft() > 0) {
             return new BusinessException(ErrorCode.VERIFICATION_FAILED,
                     "Wrong code. " + result.attemptsLeft() + " attempts left.",
@@ -160,19 +136,17 @@ public class RegistrationService {
         try {
             return users.insert(user);
         } catch (DuplicateKeyException e) {
-            // The unique index caught a duplicate that slipped past the earlier checks, e.g. the same
-            // person verified two sign-ups, or someone else took this phone number in the meantime.
             pendingRegistrations.delete(pending.id());
             boolean phoneTaken = String.valueOf(e.getMessage()).contains("phone");
             throw new BusinessException(phoneTaken ? ErrorCode.PHONE_ALREADY_IN_USE : ErrorCode.ACCOUNT_ALREADY_EXISTS);
         }
     }
 
-    private RegistrationStarted started(String registrationId, String email) {
-        return new RegistrationStarted(registrationId, accepted(email));
+    private RegistrationStarted registrationStarted(String registrationId, String email) {
+        return new RegistrationStarted(registrationId, acceptedResponse(email));
     }
 
-    private RegistrationAccepted accepted(String email) {
+    private RegistrationAccepted acceptedResponse(String email) {
         return new RegistrationAccepted(email,
                 codeProperties.codeTtl().toSeconds(), codeProperties.resendCooldown().toSeconds());
     }

@@ -9,13 +9,6 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/**
- * Put on a DTO field: the value must be something {@link PhoneNumber#of} accepts.
- *
- * <p>Reuses the value object's own rule, so "what is a valid phone number" is defined exactly once.
- * An invalid number is reported like any other invalid field ({@code VALIDATION_FAILED}, with a message
- * for the {@code phone} field). {@code null} counts as valid: add {@code @NotBlank} when the field is required.
- */
 @Documented
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)

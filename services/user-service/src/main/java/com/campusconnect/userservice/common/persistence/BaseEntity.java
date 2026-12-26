@@ -1,4 +1,3 @@
-
 package com.campusconnect.userservice.common.persistence;
 
 import lombok.Getter;

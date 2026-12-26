@@ -13,23 +13,6 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * Creates signed access tokens (JWTs). The only class that decides what a token contains (F02 D5).
- *
- * <p>Claims, all standard except {@code role}:
- * <pre>
- * iss  urn:campusconnect:user-service   who made it
- * aud  campusconnect-api                who it is for
- * sub  the user id                      who it is about
- * role STUDENT / FACULTY / ADMIN        what the user may do (authorization)
- * department CE, IT...                  for department rules, e.g. "this drive is for CE only"
- * batch 24, 25... (students only)       for batch rules, e.g. "final-year students only"
- * sid  the session (one login)         the gateway refuses tokens of ended sessions (F02 D10)
- * iat, exp                              issued at, expires at (15 minutes later)
- * </pre>
- * No email or name: a JWT is only base64, readable by anyone who holds it, so it carries no personal data.
- * Department and batch come from the email address, which never changes, so they can't go out of date.
- */
 @Component
 @RequiredArgsConstructor
 public class AccessTokenIssuer {
@@ -43,7 +26,6 @@ public class AccessTokenIssuer {
     private final TokenSigningKey key;
     private final AuthProperties properties;
 
-    /** @param sessionId the session (login) the token belongs to */
     public AccessToken issue(User user, String sessionId) {
         AuthProperties.AccessTokenSettings settings = properties.accessToken();
         Instant now = Instant.now();
@@ -56,7 +38,6 @@ public class AccessTokenIssuer {
                 .claim(SESSION_CLAIM, sessionId)
                 .issuedAt(now)
                 .expiresAt(now.plus(settings.ttl()));
-        // The admin has no department, and only students have a batch.
         if (user.getDepartmentCode() != null) {
             claims.claim(DEPARTMENT_CLAIM, user.getDepartmentCode());
         }

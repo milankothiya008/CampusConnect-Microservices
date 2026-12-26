@@ -17,7 +17,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The normal paths through sign-up: what a real user experiences. */
 class RegistrationFlowTest extends RegistrationTestSupport {
 
     @Autowired
@@ -131,7 +130,7 @@ class RegistrationFlowTest extends RegistrationTestSupport {
         resend(cookie, STUDENT_EMAIL).andExpect(status().isAccepted());
         String secondCode = mailer.lastCodeFor(STUDENT_EMAIL);
 
-        if (!secondCode.equals(firstCode)) { // 1 in a million they are equal; then this check proves nothing
+        if (!secondCode.equals(firstCode)) {
             verify(cookie, STUDENT_EMAIL, firstCode).andExpect(status().isBadRequest());
         }
         verify(cookie, STUDENT_EMAIL, secondCode).andExpect(status().isOk());
@@ -142,7 +141,7 @@ class RegistrationFlowTest extends RegistrationTestSupport {
         Cookie cookie = registerStudent(STUDENT_EMAIL, "9876543210");
         verify(cookie, STUDENT_EMAIL, mailer.lastCodeFor(STUDENT_EMAIL)).andExpect(status().isOk());
 
-        register("24ceuog002@ddu.ac.in", "+91-98765-43210", "STUDENT") // same number, other format
+        register("24ceuog002@ddu.ac.in", "+91-98765-43210", "STUDENT")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("PHONE_ALREADY_IN_USE"));
     }

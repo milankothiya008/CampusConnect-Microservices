@@ -17,29 +17,17 @@ import java.security.spec.RSAPublicKeySpec;
 import java.util.Base64;
 import java.util.Map;
 
-/**
- * The RSA key pair behind access tokens (F02 D3), read once at startup from JWT_KEY_ID and JWT_PRIVATE_KEY.
- *
- * <ul>
- *   <li>The <b>private</b> half signs tokens. It never leaves this service.</li>
- *   <li>The <b>public</b> half checks tokens, here and in every other service (published as JWKS).</li>
- * </ul>
- * Only the private key is configured: the public key is calculated from it.
- */
 @Getter
 @Component
 class TokenSigningKey {
 
-    /** Below 2048 bits, RSA is considered breakable. */
     private static final int MIN_KEY_BITS = 2048;
     private static final String HOW_TO_GENERATE =
             "Generate one with: openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 "
                     + "| openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0";
 
-    /** The {@code kid} written in every token's header: tells a checker which key signed it. */
     private final String id;
     private final RSAPublicKey publicKey;
-    /** The same key as a JWK (the JSON key format of RFC 7517), private half included: what the signer needs. */
     private final RSAKey jwk;
 
     TokenSigningKey(AuthProperties properties) {
@@ -56,12 +44,10 @@ class TokenSigningKey {
                 .build();
     }
 
-    /** The document at {@code /.well-known/jwks.json}: {@code {"keys": [...]}}, public half only. */
     Map<String, Object> publicJwkSetJson() {
-        return new JWKSet(jwk).toJSONObject(); // toJSONObject() leaves every private part out
+        return new JWKSet(jwk).toJSONObject();
     }
 
-    /** PEM, or the same base64 without the BEGIN/END lines (one line fits in an environment variable). */
     private static RSAPrivateCrtKey readPrivateKey(String text) {
         RSAPrivateCrtKey key;
         try {
@@ -69,7 +55,6 @@ class TokenSigningKey {
             byte[] bytes = Base64.getDecoder().decode(base64);
             key = (RSAPrivateCrtKey) KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(bytes));
         } catch (GeneralSecurityException | IllegalArgumentException | ClassCastException e) {
-            // The message never contains the key itself.
             throw new IllegalStateException("The JWT private key is not an RSA key in PKCS#8 format. " + HOW_TO_GENERATE, e);
         }
         if (key.getModulus().bitLength() < MIN_KEY_BITS) {
@@ -78,7 +63,6 @@ class TokenSigningKey {
         return key;
     }
 
-    /** An RSA public key is two numbers (modulus, public exponent), and the private key contains both. */
     private static RSAPublicKey publicKeyOf(RSAPrivateCrtKey privateKey) {
         try {
             RSAPublicKeySpec spec = new RSAPublicKeySpec(privateKey.getModulus(), privateKey.getPublicExponent());

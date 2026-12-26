@@ -1,6 +1,5 @@
 package com.campusconnect.userservice.audit;
 
-/** What happened. One value for each important state change (SRS S12). */
 public enum AuditAction {
     PASSWORD_RESET,
     PASSWORD_CHANGED,

@@ -21,7 +21,6 @@ class PhoneNumberTest {
             "919876543210      | +919876543210",
             "09876543210       | +919876543210",
             "6000000000        | +916000000000",
-            // 10 digits starting with 91 is a number, not a prefix: the length tells them apart
             "9123456789        | +919123456789"
     })
     void normalisesWhatPeopleType(String typed, String expected) {
@@ -32,12 +31,12 @@ class PhoneNumberTest {
     @NullSource
     @ValueSource(strings = {
             "",
-            "12345",            // too short
-            "98765432101",      // 11 digits, no 0 prefix
-            "5876543210",       // mobile numbers start with 6-9
-            "+1 9876543210",    // not an Indian number
-            "98765abcde",       // letters
-            "+91 98765 4321"    // 9 digits after the prefix
+            "12345",
+            "98765432101",
+            "5876543210",
+            "+1 9876543210",
+            "98765abcde",
+            "+91 98765 4321"
     })
     void rejectsAnythingElse(String typed) {
         assertThatIllegalArgumentException().isThrownBy(() -> PhoneNumber.of(typed));

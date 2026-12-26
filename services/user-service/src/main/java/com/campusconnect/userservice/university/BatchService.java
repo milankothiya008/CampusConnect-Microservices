@@ -16,13 +16,12 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Batches: listed by everyone, managed by the admin (SRS R2.1). Same rules as {@link DepartmentService}. */
 @Service
 @RequiredArgsConstructor
 public class BatchService {
 
     private final BatchRepository batches;
-    private final ReferenceDataMapper mapper;
+    private final DepartmentBatchMapper mapper;
     private final CurrentUserService currentUser;
     private final AuditLog auditLog;
 
@@ -47,7 +46,7 @@ public class BatchService {
             throw new BusinessException(ErrorCode.BATCH_ALREADY_EXISTS);
         }
         auditLog.recordChange(currentUser.getCurrentUserId(), AuditAction.BATCH_CREATED,
-                AuditTargetType.BATCH, batch.getCode(), null, batch.describeState());
+                AuditTargetType.BATCH, batch.getCode(), null, batch.describeForAudit());
         return mapper.toResponse(batch);
     }
 
@@ -57,11 +56,11 @@ public class BatchService {
             throw new BusinessException(ErrorCode.BATCH_NOT_FOUND);
         }
 
-        String before = batch.describeState();
+        String before = batch.describeForAudit();
         batch.update(request.label(), request.active());
         batch = batches.save(batch);
 
-        String after = batch.describeState();
+        String after = batch.describeForAudit();
         if (!after.equals(before)) {
             auditLog.recordChange(currentUser.getCurrentUserId(), AuditAction.BATCH_UPDATED,
                     AuditTargetType.BATCH, batch.getCode(), before, after);

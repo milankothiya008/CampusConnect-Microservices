@@ -4,12 +4,6 @@ import com.campusconnect.userservice.user.Role;
 
 import java.util.Objects;
 
-/**
- * Who a university email address belongs to, as far as the address itself can tell us.
- *
- * @param departmentCode upper case, e.g. {@code "CE"}
- * @param batchCode      two-digit year of admission, e.g. {@code "24"}; only students have one
- */
 public record UniversityIdentity(Role role, String departmentCode, String batchCode) {
 
     public UniversityIdentity {

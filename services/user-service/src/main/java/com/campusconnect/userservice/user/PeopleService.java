@@ -14,12 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Other people: search by name (SRS R1.9) and public profiles (R1.8). Only public fields, ever. */
 @Service
 @RequiredArgsConstructor
 public class PeopleService {
 
-    /** One letter would match nearly everyone: that is a list of all students, not a search. */
     private static final int MIN_SEARCH_LENGTH = 2;
 
     private final UserRepository users;
@@ -39,7 +37,6 @@ public class PeopleService {
         return PageResponse.of(items, found);
     }
 
-    /** The admin and deactivated accounts have no public profile: the same 404 as "no such user". */
     public PublicProfileResponse getProfile(String userId) {
         User user = users.findByIdAndDeletedFalse(userId).orElse(null);
         if (user == null || !user.isActive() || user.getRole() == Role.ADMIN) {

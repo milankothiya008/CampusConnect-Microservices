@@ -91,6 +91,15 @@ Department and batch come from the email address, which never changes, so they c
   2. Services still verify the signature themselves, and never trust a header such as `X-User-Id`. A call that skips the gateway then gains at most the last ≤15 minutes of a signed-out token.
 - **Later, if traffic grows** (about 20,000+ requests per second): the gateway keeps a local copy of the list, updated by Redis Pub/Sub, so no Redis call is needed per request.
 
+### D11 — Rate limits with Bucket4j, stored in Redis (added 2026-12-26)
+- **Before:** two hand-written Lua scripts (`count-login-attempt.lua`, `reserve-send.lua`).
+- **Now:** `common/ratelimit/RateLimiter.tryConsume(key, limit, period)` on Bucket4j (`bucket4j_jdk17-lettuce`). One token per attempt; all tokens come back at once when the period ends (`refillIntervally`), like a fixed window.
+- **Redis, not memory:** every instance shares one count, and a restart doesn't reset it. Updates are compare-and-swap, so parallel requests can't take more tokens than exist.
+- **Keys delete themselves** 10 s after the bucket would be full again (`basedOnTimeForRefillingBucketUpToMax`).
+- **Used for:** login attempts (D8), the 60 s code cooldown and the 5 codes per inbox per hour (F01 D9).
+- **Not used for:** wrong guesses on one code (that count belongs to the code and dies with it, `verify-code.lua`) and the single-use reset session (GETDEL).
+- **Trade-off:** one more dependency; bucket state is binary in Redis, so `redis-cli` can't show "3 attempts" any more.
+
 ### D6 — Refresh token: opaque, hashed, in MongoDB, no transaction
 - 256 random bits, not a JWT: it means nothing outside our database. We store only its SHA-256 hash.
 - **Session** = all tokens since one login (`session_id`). Idle timeout 7 days, absolute timeout 30 days.
@@ -102,7 +111,7 @@ Each refresh swaps the token. A used token that comes back means someone has a c
 **Grace period 10 s:** two tabs refreshing at the same moment would otherwise look like theft. Within 10 s the late request just gets 401 and the session goes on.
 
 ### D8 — Brute force: 5 attempts per email per 15 min, in Redis
-One Lua script counts **before** the password is checked, so parallel guesses can't slip through (tested: 12 parallel → exactly 5 checked). It counts any email string, so it doesn't reveal which accounts exist. Success resets the count. Per-IP limits belong to the gateway (F07).
+A Bucket4j token bucket in Redis (`RateLimiter`, see D11) takes one token **before** the password is checked, so parallel guesses can't slip through (tested: 12 parallel → exactly 5 checked). It counts any email string, so it doesn't reveal which accounts exist. Success resets the count. Per-IP limits belong to the gateway (F07).
 Same answer and same time for "no account", "wrong password", "disabled": an unknown email still runs one BCrypt check.
 An address that is neither a student, faculty nor the admin address is refused **before** the counter and the lookup (SRS R1.4): no account can exist for it.
 
@@ -116,7 +125,7 @@ auth/
 ├── AuthController        login · refresh · logout · logout-all (HTTP only)
 ├── AuthService           orchestrates; password check; upgrades old hashes
 ├── AuthProperties        app.auth.* (validated at startup)
-├── LoginAttemptLimiter   Redis + redis/count-login-attempt.lua
+├── LoginAttemptLimiter   5 tokens per email per 15 min, via common/ratelimit/RateLimiter
 ├── RefreshCookie         builds / clears cc_refresh
 ├── dto/                  LoginRequest, AuthResponse
 ├── accesstoken/

@@ -30,6 +30,9 @@
 
         <!-- Lombok -->
         <lombok.version>1.18.42</lombok.version>
+
+        <!-- Rate limiting -->
+        <bucket4j.version>8.23.0</bucket4j.version>
     </properties>
 
     <!-- Dependencies -->
@@ -73,6 +76,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!-- Rate limiting: token buckets stored in Redis -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-lettuce</artifactId>
+            <version>${bucket4j.version}</version>
         </dependency>
 
         <!-- Spring Cloud Config -->

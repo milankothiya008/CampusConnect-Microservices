@@ -224,7 +224,7 @@ Both GitHub repos are **public** (checked: GitHub API returns 200 without login)
 ### D9 — One-time codes: a reusable component
 - The same mechanics (generate, HMAC-hash, expire, count attempts, cool down, cap per hour) are needed again for **password reset (F03)**.
 - **Choice:** a `OneTimeCodeService` with a `Purpose` (`REGISTRATION`, `PASSWORD_RESET`). Redis keys are namespaced by purpose, so the two flows never collide. It keeps your HMAC + Lua approach.
-- **Fix B7:** the cooldown becomes `SET key NX EX 60` — "set only if absent" is one atomic Redis command, so exactly one of two parallel requests wins. No check-then-set.
+- **Fix B7:** the cooldown is a Redis token bucket with 1 token per 60 s (F02 D11). Taking a token is atomic, so exactly one of ten parallel requests wins. No check-then-set.
 - **Email-bombing protection:** a per-inbox counter (max 5 codes/hour across *all* attempts), so nobody can flood a victim's inbox by registering many times. Per-IP limits come later in the gateway (SRS S8).
 - **Settings:** code length 6, TTL **10 min** (SRS; today it is 5), max 5 wrong attempts, cooldown 60 s.
 
@@ -283,7 +283,7 @@ Both GitHub repos are **public** (checked: GitHub API returns 200 without login)
 | State | Where it lives | Why that's stateless |
 |---|---|---|
 | Pending registration | Redis `reg:pending:*` | any instance can finish a sign-up another one started |
-| Codes, attempts, cooldowns, hourly limits | Redis, changed only by Lua scripts | the limits hold across all instances, not per instance |
+| Codes, attempts, cooldowns, hourly limits | Redis: Lua scripts for codes, Bucket4j for limits | the limits hold across all instances, not per instance |
 | Who is signed in | JWT in each request; `SessionCreationPolicy.STATELESS` | no server-side session at all |
 | Departments and batches | MongoDB, no in-memory cache | nothing to get out of sync between instances |
 | Startup seeding | idempotent upserts + unique index | safe when 3 instances start at the same moment |
@@ -368,8 +368,8 @@ Index `{department_code, batch_code}` is added now because the next services wil
 |---|---|---|---|
 | `reg:pending:{registrationId}` | hash | 30 min | the pending registration (D7) |
 | `otp:{purpose}:{subjectId}` | hash `{hash, attempts}` | 10 min | the code; subjectId = registrationId for REGISTRATION |
-| `otp:cooldown:{purpose}:{subjectId}` | string | 60 s | `SET NX` gate (D9) |
-| `otp:sent:{sha256(email)}` | counter | 1 h | max 5 codes per inbox per hour |
+| `otp:cooldown:{purpose}:{subjectId}` | Bucket4j bucket | ~60 s | 1 code per 60 s (D9, F02 D11) |
+| `otp:sent:{sha256(email)}` | Bucket4j bucket | ~1 h | max 5 codes per inbox per hour |
 
 Emails are hashed in key names so the raw addresses never appear in Redis keys or Redis logs.
 

@@ -16,7 +16,7 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | Account pre-hijacking | Attacker registers your email first with their password. | F01 D7 | "How would you design a secure sign-up flow?" |
 | Account enumeration | Responses that reveal which emails have accounts. | F01 D7 | "Why should 'forgot password' say the same thing for every email?" |
 | Idempotency | An operation that is safe to repeat. | F01 D8 — verify | "How do you stay consistent across two data stores without a distributed transaction?" |
-| Atomic Redis operations | `SET NX`, Lua scripts: check-and-act in one step. | F01 D9 | "How do you implement a rate limit or cooldown safely?" |
+| Atomic Redis operations | Lua scripts and Bucket4j's compare-and-swap: check-and-act in one step. | F01 D9, F02 D11 | "How do you implement a rate limit or cooldown safely?" |
 | Ports & Adapters (Hexagonal) | Business code owns an interface; infrastructure implements it. | F01 D10 — `VerificationCodeSender` | "What is hexagonal architecture and why use it?" |
 | Dependency Inversion | Depend on abstractions, not concrete infrastructure. | F01 D10 | "Explain the D in SOLID with an example." |
 | Bulkhead | Bounded thread pool so one slow dependency can't exhaust the service. | F01 D10 — `AsyncConfig` | "What is the bulkhead pattern?" |
@@ -39,7 +39,8 @@ Concepts are added when a feature is closed; F01 entries are filled in from its 
 | Optimistic, ordered writes instead of a transaction | Single-document atomic updates in a crash-safe order. | F02 D6 — insert next, then conditional `used_at` | "When don't you need a database transaction?" |
 | TTL index | MongoDB deletes documents after a date field passes. | `RefreshToken.expiresAt` | "How do you expire data automatically in MongoDB?" |
 | HttpOnly cookie vs localStorage | JavaScript can't read an HttpOnly cookie, so XSS can't steal it. | F02 D9 — `cc_refresh` | "Where should a SPA keep its tokens?" |
-| Brute-force limit, count before check | Count the attempt atomically before checking, so parallel guesses can't race past. | `count-login-attempt.lua` | "How do you rate-limit login across several instances?" |
+| Token bucket rate limiting | A bucket holds N tokens; each request takes one; tokens come back over time. Stored in Redis so all instances share it. | F02 D11 — `RateLimiter` (Bucket4j) | "How would you rate-limit an API across several instances?" |
+| Brute-force limit, count before check | Count the attempt atomically before checking, so parallel guesses can't race past. | `LoginAttemptLimiter` → `RateLimiter` | "How do you rate-limit login across several instances?" |
 | User enumeration / timing | Same answer and same work for unknown and known accounts. | `AuthService.login` (dummy BCrypt hash) | "How can a login form leak which emails exist?" |
 | Reset session (code → short token) | A correct code is swapped for a one-use token that allows one action for 15 minutes. | F03 D2 — `ResetSessionStore` | "How do you design a secure forgot-password flow?" |
 | Atomic single use (GETDEL) | Read and delete in one step, so only one parallel request wins. | F03 D3 — `ResetSessionStore.consume` | "How do you make a token single-use across many instances?" |

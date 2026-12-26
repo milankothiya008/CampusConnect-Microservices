@@ -2,6 +2,8 @@ package com.campusconnect.userservice.verification;
 
 import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.common.error.ErrorCode;
+import com.campusconnect.userservice.common.ratelimit.RateLimitResult;
+import com.campusconnect.userservice.common.ratelimit.RateLimiter;
 import com.campusconnect.userservice.common.text.Hashing;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -13,6 +15,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -23,19 +26,22 @@ public class OneTimeCodeService {
     private static final int CODE_LENGTH = 6;
     private static final int CODE_BOUND = 1_000_000;
 
-    private static final RedisScript<List> RESERVE_SEND = luaScript("redis/reserve-send.lua", List.class);
     private static final RedisScript<Long> STORE_CODE = luaScript("redis/store-code.lua", Long.class);
     private static final RedisScript<List> VERIFY_CODE = luaScript("redis/verify-code.lua", List.class);
 
+    private static final Duration ONE_HOUR = Duration.ofHours(1);
+
     private final StringRedisTemplate redis;
+    private final RateLimiter rateLimiter;
     private final OneTimeCodeProperties properties;
     private final VerificationCodeSender sender;
     private final SecretKeySpec hmacKey;
     private final SecureRandom random = new SecureRandom();
 
-    public OneTimeCodeService(StringRedisTemplate redis, OneTimeCodeProperties properties,
+    public OneTimeCodeService(StringRedisTemplate redis, RateLimiter rateLimiter, OneTimeCodeProperties properties,
                               VerificationCodeSender sender) {
         this.redis = redis;
+        this.rateLimiter = rateLimiter;
         this.properties = properties;
         this.sender = sender;
         this.hmacKey = new SecretKeySpec(properties.hmacSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
@@ -50,20 +56,17 @@ public class OneTimeCodeService {
     }
 
     public void checkAndRecordSend(Purpose purpose, String subjectId, String email) {
-        List<Long> result = runScript(RESERVE_SEND,
-                List.of(cooldownKey(purpose, subjectId), sentCounterKey(email)),
-                String.valueOf(properties.resendCooldown().toSeconds()),
-                String.valueOf(properties.maxCodesPerHour()));
-        long status = result.get(0);
-        long retryAfterSeconds = result.get(1);
-        if (status == 2) {
+        RateLimitResult cooldown = rateLimiter.tryConsume(cooldownKey(purpose, subjectId), 1, properties.resendCooldown());
+        if (!cooldown.allowed()) {
             throw new BusinessException(ErrorCode.RESEND_TOO_SOON,
-                    "Please wait " + retryAfterSeconds + " seconds before requesting another code.",
-                    Map.of(BusinessException.RETRY_AFTER_SECONDS, retryAfterSeconds));
+                    "Please wait " + cooldown.retryAfterSeconds() + " seconds before requesting another code.",
+                    Map.of(BusinessException.RETRY_AFTER_SECONDS, cooldown.retryAfterSeconds()));
         }
-        if (status == 3) {
+
+        RateLimitResult hourly = rateLimiter.tryConsume(hourlySendKey(email), properties.maxCodesPerHour(), ONE_HOUR);
+        if (!hourly.allowed()) {
             throw new BusinessException(ErrorCode.CODE_LIMIT_REACHED, ErrorCode.CODE_LIMIT_REACHED.defaultMessage(),
-                    Map.of(BusinessException.RETRY_AFTER_SECONDS, retryAfterSeconds));
+                    Map.of(BusinessException.RETRY_AFTER_SECONDS, hourly.retryAfterSeconds()));
         }
     }
 
@@ -86,7 +89,7 @@ public class OneTimeCodeService {
         return "otp:cooldown:" + purpose.keyName() + ":" + subjectId;
     }
 
-    private static String sentCounterKey(String email) {
+    private static String hourlySendKey(String email) {
         return "otp:sent:" + Hashing.sha256Hex(email);
     }
 

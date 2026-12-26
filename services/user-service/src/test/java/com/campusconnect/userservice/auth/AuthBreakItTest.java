@@ -55,6 +55,15 @@ class AuthBreakItTest extends AccountTestSupport {
     }
 
     @Test
+    void theAttemptCounterDeletesItselfWhenTheWindowEnds() throws Exception {
+        createStudent();
+        login(EMAIL, "typo").andExpect(status().isUnauthorized());
+
+        Long secondsLeft = redis.getExpire("login:attempts:" + Hashing.sha256Hex(EMAIL));
+        assertThat(secondsLeft).isBetween(890L, 910L);
+    }
+
+    @Test
     void parallelGuessesCannotSlipPastTheLimit() throws Exception {
         createStudent();
 

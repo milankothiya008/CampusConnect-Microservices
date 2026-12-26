@@ -117,6 +117,22 @@ class RegistrationFlowTest extends RegistrationTestSupport {
     }
 
     @Test
+    void anInboxGetsAtMostFiveCodesPerHour() throws Exception {
+        Cookie cookie = registerStudent(STUDENT_EMAIL, "9876543210");
+        for (int i = 0; i < 4; i++) {
+            skipResendCooldown(cookie);
+            resend(cookie, STUDENT_EMAIL).andExpect(status().isAccepted());
+        }
+
+        skipResendCooldown(cookie);
+        resend(cookie, STUDENT_EMAIL)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.errorCode").value("CODE_LIMIT_REACHED"))
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+        assertThat(mailer.codesFor(STUDENT_EMAIL)).hasSize(5);
+    }
+
+    @Test
     void resendIsLimitedAndReplacesTheOldCode() throws Exception {
         Cookie cookie = registerStudent(STUDENT_EMAIL, "9876543210");
         String firstCode = mailer.lastCodeFor(STUDENT_EMAIL);

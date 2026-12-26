@@ -63,3 +63,7 @@ A feature only has the folders it needs. Every class sits in one of these folder
 
 Tests mirror the features: `src/test/java/.../<feature>/`. Shared test helpers are in `support/`.
 Design decisions: `docs/features/F01`–`F05`.
+
+## Try it
+
+Postman collection: `postman/user-service.postman_collection.json`. Step-by-step guide with breakpoints: `docs/guides/user-service-postman-walkthrough.md`.

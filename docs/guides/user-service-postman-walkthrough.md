@@ -9,7 +9,8 @@ Paths are under `services/user-service/src/main/java/com/campusconnect/userservi
 |---|---|---|
 | MongoDB, Redis, Mailpit | `cd services/user-service` then `docker compose up -d` | `docker ps` shows 3 healthy containers |
 | Config server | IntelliJ: run `ConfigServerApplication` with profile `native` (Run configuration → *Active profiles* `native`, or *Program arguments* `--spring.profiles.active=native`). It reads `D:/CampusConnect/CampusConnect_config` | http://localhost:8889/user-service/default |
-| user-service | IntelliJ: **Debug** `UserServiceApplication` (Shift+F9). Working directory must be `services/user-service`, so `.env` is found | http://localhost:8081/actuator/health → `UP` |
+| discovery-server (Eureka) | IntelliJ: run `discovery-server` (first time: right-click `infrastructure/discovery-server/pom.xml` → *Add as Maven Project*). Reads `infrastructure/discovery-server/.env` | http://localhost:8761, sign in with `EUREKA_USERNAME` / `EUREKA_PASSWORD` from that `.env` |
+| user-service | IntelliJ: **Debug** `UserServiceApplication` (Shift+F9). Working directory must be `services/user-service`, so `.env` is found | http://localhost:8081/actuator/health → `UP`; after about 30 s the Eureka dashboard lists `USER-SERVICE` as `UP` |
 | Mailpit inbox | http://localhost:8025 | every email the service sends lands here |
 
 On its first start the service creates `admin@ddu.ac.in`; its password is `ADMIN_INITIAL_PASSWORD` in `services/user-service/.env`.

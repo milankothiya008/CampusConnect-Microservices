@@ -17,6 +17,7 @@ import java.time.Instant;
 @NoArgsConstructor
 @Document("users")
 @CompoundIndex(name = "department_batch", def = "{'department_code': 1, 'batch_code': 1}")
+@CompoundIndex(name = "role_active", def = "{'role': 1, 'is_active': 1}")
 public class User extends SoftDeleteEntity {
 
     @Id

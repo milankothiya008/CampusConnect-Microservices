@@ -33,6 +33,28 @@ class UserAccountAdminTest extends AccountTestSupport {
     }
 
     @Test
+    void filtersNarrowTheListAndCanBeCombined() throws Exception {
+        String admin = adminAccessToken();
+        createAccount("24ceuog001@ddu.ac.in", "9876543210", "Asha Patel");
+        createAccount("24itubs002@ddu.ac.in", "9876543211", "Ravi Shah");
+        createAccount("mehta.ce@ddu.ac.in", "9876543212", "Nisha Mehta");
+        setActive(createAccount("joshi.it@ddu.ac.in", "9876543213", "Kiran Joshi"), false);
+
+        getAs(admin, "/api/v1/admin/users?role=FACULTY")
+                .andExpect(jsonPath("$.data.items[*].name", contains("Kiran Joshi", "Nisha Mehta")));
+        getAs(admin, "/api/v1/admin/users?department=ce")
+                .andExpect(jsonPath("$.data.items[*].name", contains("Asha Patel", "Nisha Mehta")));
+        getAs(admin, "/api/v1/admin/users?role=STUDENT&department=CE&department=IT")
+                .andExpect(jsonPath("$.data.items[*].name", contains("Asha Patel", "Ravi Shah")));
+        getAs(admin, "/api/v1/admin/users?active=false")
+                .andExpect(jsonPath("$.data.items[*].name", contains("Kiran Joshi")));
+        getAs(admin, "/api/v1/admin/users?role=FACULTY&active=true&search=MEHTA.CE")
+                .andExpect(jsonPath("$.data.items[*].name", contains("Nisha Mehta")));
+        getAs(admin, "/api/v1/admin/users?role=ADMIN")
+                .andExpect(jsonPath("$.data.items[*].name", contains("CampusConnect Admin")));
+    }
+
+    @Test
     void deactivatingSignsTheUserOutEverywhere() throws Exception {
         String admin = adminAccessToken();
         String adminId = createAdmin().getId();
@@ -100,6 +122,12 @@ class UserAccountAdminTest extends AccountTestSupport {
                 .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"));
         getAs(admin, "/api/v1/admin/users?size=100000")
                 .andExpect(jsonPath("$.data.size").value(100));
+        getAs(admin, "/api/v1/admin/users?role=PRINCIPAL")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"));
+        getAs(admin, "/api/v1/admin/users?active=maybe")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"));
     }
 
     private org.springframework.test.web.servlet.ResultActions changeStatus(String adminToken, String userId,

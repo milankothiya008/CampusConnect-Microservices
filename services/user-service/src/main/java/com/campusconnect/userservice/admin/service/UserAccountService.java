@@ -12,17 +12,16 @@ import com.campusconnect.userservice.common.error.BusinessException;
 import com.campusconnect.userservice.common.error.ErrorCode;
 import com.campusconnect.userservice.user.model.Role;
 import com.campusconnect.userservice.user.model.User;
+import com.campusconnect.userservice.user.repository.UserFilter;
 import com.campusconnect.userservice.user.repository.UserRepository;
 import com.campusconnect.userservice.user.service.CurrentUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -34,14 +33,15 @@ public class UserAccountService {
     private final CurrentUserService currentUser;
     private final AuditLog auditLog;
 
-    public PageResponse<UserAccountResponse> search(String search, int page, int size) {
-        PageRequest request = Paging.of(page, size, Sort.by("name"));
-        Page<User> found;
-        if (search == null || search.isBlank()) {
-            found = users.findByDeletedFalse(request);
-        } else {
-            found = users.searchByNameOrEmail(Pattern.quote(search.trim()), request);
-        }
+    public PageResponse<UserAccountResponse> search(String search, Role role, List<String> departmentCodes,
+                                                    Boolean active, int page, int size) {
+        UserFilter filter = UserFilter.builder()
+                .nameOrEmailContains(search)
+                .roles(role == null ? null : List.of(role))
+                .departmentCodes(departmentCodes)
+                .active(active)
+                .build();
+        Page<User> found = users.search(filter, Paging.of(page, size, Sort.by("name")));
 
         List<UserAccountResponse> items = new ArrayList<>();
         for (User user : found.getContent()) {

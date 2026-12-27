@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="discovery-server" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="discovery-server" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.campusconnect.discoveryserver.DiscoveryServerApplication" />
+    <option name="WORKING_DIRECTORY" value="$MODULE_WORKING_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

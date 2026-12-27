@@ -5,18 +5,12 @@ spring:
   config:
     import: optional:file:.env[.properties]
 
-  cloud:
-    discovery:
-      enabled: false
-
   data:
     mongodb:
       auto-index-creation: true
 
 eureka:
   client:
-    enabled: false
-    register-with-eureka: false
     fetch-registry: false
 
 server:

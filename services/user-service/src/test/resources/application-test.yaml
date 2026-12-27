@@ -2,8 +2,14 @@ spring:
   cloud:
     config:
       enabled: false
+    discovery:
+      enabled: false
   mail:
     host: localhost
+
+eureka:
+  client:
+    enabled: false
 
 app:
   cloudinary:

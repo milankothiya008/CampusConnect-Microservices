@@ -27,10 +27,10 @@ A feature only has the folders it needs. Every class sits in one of these folder
 | `registration` | sign up with the university email, verify the code | `/api/v1/auth/register`, `/verify-email`, `/resend-verification` |
 | `auth` | login, refresh, logout; signs JWTs (RS256) and publishes the public key | `/api/v1/auth/login`, `/refresh`, `/logout`, `/logout-all`, `/.well-known/jwks.json` |
 | `password` | forgot password, change password | `/api/v1/auth/password-reset/**`, `/api/v1/users/me/password` |
-| `user` | my profile, people search | `/api/v1/users/me`, `/api/v1/users` |
+| `user` | my profile, people search and pickers | `/api/v1/users/me`, `/api/v1/users` |
 | `media` | profile photo upload (Cloudinary) | `/api/v1/users/me/avatar/**` |
 | `university` | departments, batches, university email rules | `/api/v1/departments`, `/api/v1/batches` |
-| `admin` | admin account, activate or deactivate users | `/api/v1/admin/users/**` |
+| `admin` | admin account, account list with filters, activate or deactivate users, user stats | `/api/v1/admin/users/**`, `/api/v1/admin/stats/users` |
 | `audit` | who changed what, when | `/api/v1/admin/audit-events` |
 | `verification` | one-time codes, shared by registration and password reset | none |
 | `common` | shared by every feature (see below) | none |

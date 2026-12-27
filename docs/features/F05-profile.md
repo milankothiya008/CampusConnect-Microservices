@@ -18,7 +18,7 @@ Compare with D1–D4.
 |---|---|
 | `GET /api/v1/users/me`, `PATCH /api/v1/users/me {name?, phone?, emailPreference?, theme?}` | my full profile |
 | `GET /api/v1/users/{id}` | public profile; 404 for the admin, deactivated and unknown accounts |
-| `GET /api/v1/users?name=&page=&size=` | public profiles; at least 2 letters |
+| `GET /api/v1/users?name=&page=&size=` | public profiles; at least 2 letters. F05b adds `email`, `role`, `department` for pickers |
 | `POST /api/v1/users/me/avatar/upload-ticket` | `{uploadUrl, fields, expiresInSeconds: 3600}` |
 | `PUT /api/v1/users/me/avatar {version, signature}` | my profile with `avatarUrl`; 400 `INVALID_UPLOAD` |
 | `DELETE /api/v1/users/me/avatar` | my profile without a photo |

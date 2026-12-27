@@ -17,7 +17,7 @@ On its first start the service creates `admin@ddu.ac.in`; its password is `ADMIN
 ## 2. Postman
 
 1. **Import** `services/user-service/postman/user-service.local.postman_collection.json`. It already holds the admin password and is git-ignored, like `.env`. The committed `user-service.postman_collection.json` is the same collection with `adminPassword` empty.
-2. Run the folders **in order**, one request at a time, or all at once with **Run collection** (40 requests, 41 checks). Scripts save `accessToken`, `code`, `userId` and `resetToken` for you.
+2. Run the folders **in order**, one request at a time, or all at once with **Run collection** (45 requests, 47 checks). Scripts save `accessToken`, `code`, `userId` and `resetToken` for you.
 3. Every send of **1.1 Register** makes a new student email (like `24cekqz482@ddu.ac.in`: batch 24, department CE) and phone, so the collection can be run again and again.
 4. Cookies are sent by hand, so the collection doesn't depend on Postman's cookie jar. **1.1 Register** saves the `cc_reg` value in `{{registrationCookie}}`; 1.2 and 1.4 send it in a `Cookie` header (Headers tab), with the cookie jar turned off for those requests (Settings tab). Logins save `cc_refresh` in `{{refreshCookie}}` for refresh and logout. A browser does all this by itself.
 
@@ -82,9 +82,12 @@ Try also: verify with a wrong code → 400 `VERIFICATION_FAILED` with `attemptsL
 |---|---|---|---|
 | 3.1 My profile | 200 | `SecurityConfig.java:70` → `user/controller/UserController.java:24` → `user/service/UserService.java:24` → `user/service/CurrentUserService.java:29` | in `CurrentUserService`, evaluate `SecurityContextHolder.getContext().getAuthentication()`: the user id from `sub` and the role `ROLE_STUDENT` |
 | 3.2 Update my profile | 200, `theme: DARK` | `UserController.java:29` → `UserService.java:28` → `:40` (applyProfileChanges) | only the 4 profile fields are written (`$set`), so an admin's change to `is_active` at the same moment is never overwritten |
-| 3.3 Search people | 200, a page | `user/controller/PeopleController.java:26` → `user/service/PeopleService.java:31` | public fields only (id, name, role, department, batch, photo): no email or phone |
-| 3.4 One profile | 200 | `PeopleController.java:31` | |
+| 3.3 Search people | 200, a page | `user/controller/PeopleController.java:25` → `user/service/PeopleService.java:32` → `user/repository/UserSearchRepositoryImpl.java:25` | public fields only (id, name, role, department, batch, photo): no email or phone |
+| 3.4 One profile | 200 | `PeopleController.java:36` | |
 | 3.5 No token | 401 `UNAUTHENTICATED` | `SecurityErrorHandler.java:27` | the request never reaches a controller |
+| 3.6 Find by full email | 200, one person | `PeopleService.java:32` → `UserSearchRepositoryImpl.java:25` | the email must match exactly; the answer still has no email (F05b D3) |
+| 3.7 Picker: students of CE or IT | 200 | as 3.6 | `department=CE,IT` and `department=CE&department=IT` mean the same; in `search`, watch one condition added per filter (F05b D2) |
+| 3.8 Picker with role ADMIN | 400 `INVALID_PARAMETER` | `PeopleService.java:32` | the admin can never be picked |
 
 ### 4. Departments and batches
 | Request | Expect | Breakpoints | Watch / learn |
@@ -108,13 +111,15 @@ Try also: verify with a wrong code → 400 `VERIFICATION_FAILED` with `attemptsL
 |---|---|---|---|
 | 6.1 Admin login | 200, role ADMIN | as 2.1 | |
 | 6.2 Student → admin URL | 403 `ACCESS_DENIED` | `SecurityErrorHandler.java:34` | `/api/v1/admin/**` needs `ROLE_ADMIN` |
-| 6.3 Search accounts | 200 | `admin/controller/UserAccountController.java:30` → `admin/service/UserAccountService.java:38` | |
-| 6.4 Deactivate | 200 `active:false` | `UserAccountController.java:36` → `UserAccountService.java:54` → `RefreshTokenService.java:68` → `:142` (endSessions) → `auth/repository/EndedSessionStore.java:23` → `audit/service/AuditLog.java:36` | refresh tokens revoked · `auth:ended-session:<sid>` written for the gateway · an audit entry |
+| 6.3 Search accounts | 200 | `admin/controller/UserAccountController.java:29` → `admin/service/UserAccountService.java:36` → `user/repository/UserSearchRepositoryImpl.java:25` | filters: `role`, `department`, `active` |
+| 6.4 Deactivate | 200 `active:false` | `UserAccountController.java:41` → `UserAccountService.java:53` → `RefreshTokenService.java:68` → `:142` (endSessions) → `auth/repository/EndedSessionStore.java:23` → `audit/service/AuditLog.java:36` | refresh tokens revoked · `auth:ended-session:<sid>` written for the gateway · an audit entry |
 | 6.5 Student is refused | 403 `ACCOUNT_DISABLED` | `CurrentUserService.java:29` | the token is still valid, but the account check refuses it |
 | 6.6 Activate | 200 | as 6.4 | |
 | 6.7 Audit log | 200: `ACCOUNT_ACTIVATED`, `ACCOUNT_DEACTIVATED`, `PASSWORD_RESET`, `PASSWORD_CHANGED` | `audit/controller/AuditController.java:25` | who did what, when |
 | 6.8 Create a department | 201 (409 on the second run) | `DepartmentController.java:39` → `university/service/DepartmentService.java:41` | the unique index decides duplicates |
 | 6.9 All departments | 200, includes inactive | | |
+| 6.10 Faculty list | 200, faculty only | as 6.3 | the faculty list of R2.4 is the account list with `role=FACULTY` (F05b D1) |
+| 6.11 User statistics | 200 | `admin/controller/UserStatsController.java:19` → `admin/service/UserStatsService.java:22` | 4 count queries on every request, nothing stored (F05b D4) |
 
 ### 7. Profile photo
 | Request | Expect | Breakpoints | Watch / learn |

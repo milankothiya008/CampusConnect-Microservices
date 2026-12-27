@@ -2,7 +2,7 @@
 
 > Status: **IMPLEMENTED** on branch `feature/F04-admin`, 2026-12-25.
 > SRS: R2.1 (departments and batches), R2.3 (manage user accounts), S12 (audit log).
-> Later, in other services: R2.4 and R2.5 (they need club-service and the stats endpoints).
+> R2.4 (faculty list) and the users part of R2.5 (stats) came in F05b; the mentored clubs and the other stats come with their services.
 
 ## Think first
 1. Nobody may register as admin. So how does the first admin account come to exist?
@@ -22,7 +22,7 @@ Compare with D1–D4.
 | `POST /api/v1/admin/departments {code, name}` | 201; 409 `DEPARTMENT_ALREADY_EXISTS` |
 | `PATCH /api/v1/admin/departments/{code} {name?, active?}` | 200; 404 `DEPARTMENT_NOT_FOUND` |
 | `POST /api/v1/admin/batches {code, label?}`, `PATCH /api/v1/admin/batches/{code}` | the same for batches |
-| `GET /api/v1/admin/users?search=&page=&size=` | page of accounts (no phone numbers) |
+| `GET /api/v1/admin/users?search=&page=&size=` | page of accounts (no phone numbers); F05b adds `role`, `department`, `active` |
 | `PATCH /api/v1/admin/users/{id}/status {active}` | 200; 409 `CANNOT_CHANGE_ADMIN` |
 | `GET /api/v1/admin/audit-events?targetId=` | the audit log (F03 D5) |
 

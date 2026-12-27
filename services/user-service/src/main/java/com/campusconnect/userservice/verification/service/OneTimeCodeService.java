@@ -9,6 +9,7 @@ import com.campusconnect.userservice.verification.config.OneTimeCodeProperties;
 import com.campusconnect.userservice.verification.model.Purpose;
 import com.campusconnect.userservice.verification.model.VerificationOutcome;
 import com.campusconnect.userservice.verification.model.VerificationResult;
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@RequiredArgsConstructor
 public class OneTimeCodeService {
 
     private static final int CODE_LENGTH = 6;
@@ -34,22 +36,13 @@ public class OneTimeCodeService {
     private static final RedisScript<List> VERIFY_CODE = luaScript("redis/verify-code.lua", List.class);
 
     private static final Duration ONE_HOUR = Duration.ofHours(1);
+    private static final String HMAC_ALGORITHM = "HmacSHA256";
 
     private final StringRedisTemplate redis;
     private final RateLimiter rateLimiter;
     private final OneTimeCodeProperties properties;
     private final VerificationCodeSender sender;
-    private final SecretKeySpec hmacKey;
     private final SecureRandom random = new SecureRandom();
-
-    public OneTimeCodeService(StringRedisTemplate redis, RateLimiter rateLimiter, OneTimeCodeProperties properties,
-                              VerificationCodeSender sender) {
-        this.redis = redis;
-        this.rateLimiter = rateLimiter;
-        this.properties = properties;
-        this.sender = sender;
-        this.hmacKey = new SecretKeySpec(properties.hmacSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-    }
 
     public void issue(Purpose purpose, String subjectId, String email) {
         checkAndRecordSend(purpose, subjectId, email);
@@ -99,12 +92,14 @@ public class OneTimeCodeService {
 
     private String hash(Purpose purpose, String subjectId, String code) {
         try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(hmacKey);
-            byte[] digest = mac.doFinal((purpose.keyName() + ":" + subjectId + ":" + code).getBytes(StandardCharsets.UTF_8));
+            SecretKeySpec key = new SecretKeySpec(properties.hmacSecret().getBytes(StandardCharsets.UTF_8), HMAC_ALGORITHM);
+            Mac mac = Mac.getInstance(HMAC_ALGORITHM);
+            mac.init(key);
+            String message = purpose.keyName() + ":" + subjectId + ":" + code;
+            byte[] digest = mac.doFinal(message.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("HmacSHA256 is not available", e);
+            throw new IllegalStateException(HMAC_ALGORITHM + " is not available", e);
         }
     }
 

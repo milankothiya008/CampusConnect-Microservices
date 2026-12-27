@@ -85,6 +85,10 @@ class RegistrationFlowTest extends RegistrationTestSupport {
         register(STUDENT_EMAIL, "12345", "STUDENT")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details.phone").value("Enter a valid 10-digit Indian mobile number"));
+
+        register(STUDENT_EMAIL, "9876543210", "STUDENT", "Asha Patel", "पासवर्ड".repeat(5))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.password").value("Password is too long"));
     }
 
     @Test

@@ -70,7 +70,7 @@ Compare with D1, D2, D3 and D4.
 - Written right after the change, with no transaction. Trade-off: a crash in between loses one entry; F09 (outbox) closes that gap.
 
 **D6 — One password rule.**
-- `@ValidPassword` (8–72 characters: BCrypt's limit, F01 D15) is used by registration, reset and change.
+- `@ValidPassword` (8–72 characters and at most 72 UTF-8 bytes: BCrypt's limit, F01 D15) is used by registration, reset and change.
 
 ## 3. Also in this branch
 - All stored times are `Instant` (UTC), not `LocalDateTime`.

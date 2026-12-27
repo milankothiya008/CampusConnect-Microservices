@@ -16,10 +16,10 @@ import java.lang.annotation.Target;
 @Documented
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
-@Constraint(validatedBy = {})
+@Constraint(validatedBy = PasswordByteLengthValidator.class)
 public @interface ValidPassword {
 
-    String message() default "Enter a valid password";
+    String message() default "Password is too long";
 
     Class<?>[] groups() default {};
 

@@ -1,0 +1,62 @@
+# Everything user-service needs for local development:  docker compose up -d
+# Values come from the .env file next to this file (copy .env.example to .env).
+services:
+
+  mongo:
+    image: mongo:8.0
+    container_name: campusconnect-mongo
+    restart: unless-stopped
+    # A one-node replica set, like MongoDB Atlas: transactions (used by login) need a replica set.
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:27018:27017" # 27018 on the host: 27017 is often taken by a locally installed MongoDB
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      # Starts the replica set the first time; afterwards just reports that it is up.
+      test: ["CMD", "mongosh", "--quiet", "--eval",
+             "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: campusconnect-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 256mb
+      # noeviction: when memory is full, Redis refuses new writes instead of silently
+      # deleting keys - we never want pending registrations or rate limits to vanish.
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Catches every email user-service sends. Read them at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: campusconnect-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # web inbox
+
+volumes:
+  mongo_data:
+  redis_data:
